@@ -1,2 +1,2 @@
-fdroidserver==2.4.5
+fdroidserver==2.4.6
 apksigcopier==1.1.1
