@@ -123,6 +123,7 @@ struct ServiceDetailView: View {
                 NavigationLink("latencyReport") { LatencyReportView(controller: controller) }
                 NavigationLink("shareStatus") { ShareStatusView(controller: controller) }
                 NavigationLink("webhook") { WebhookView(controller: controller) }
+                NavigationLink("mqtt") { MqttView(controller: controller) }
                 if controller.definition.kind != .telegram {
                     NavigationLink("revisionArchive") { RevisionArchiveView(controller: controller) }
                 }

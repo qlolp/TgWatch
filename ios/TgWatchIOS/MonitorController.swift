@@ -18,6 +18,8 @@ import TgWatchCore
     @Published private(set) var webhookSettings = WebhookSettings()
     @Published private(set) var webhookDelivered: Bool?
     @Published private(set) var webhookError = false
+    @Published private(set) var mqttSettings = MqttSettings()
+    @Published private(set) var mqttError = false
     var onObservationPublished: (() -> Void)?
     private let webhookSender = WebhookSender()
     private var webhookTask: Task<Void, Never>?
@@ -79,6 +81,11 @@ import TgWatchCore
         if FileManager.default.fileExists(atPath: hookURL.path) {
             do { webhookSettings = try JSONDecoder().decode(WebhookSettings.self, from: Data(contentsOf: hookURL)) }
             catch { webhookError = true }
+        }
+        let mqttURL = dataDirectory.appendingPathComponent("mqtt.json")
+        if FileManager.default.fileExists(atPath: mqttURL.path) {
+            do { mqttSettings = try JSONDecoder().decode(MqttSettings.self, from: Data(contentsOf: mqttURL)) }
+            catch { mqttError = true }
         }
         session.onChange = { [weak self] in
             self?.objectWillChange.send()
@@ -213,6 +220,17 @@ import TgWatchCore
             webhookGeneration += 1; webhookTask?.cancel()
             rescheduleHeartbeat()
         } catch { webhookError = true }
+    }
+
+    func saveMqtt(_ value: MqttSettings) {
+        guard value.valid else { mqttError = true; return }
+        do {
+            try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+            let url = dataDirectory.appendingPathComponent("mqtt.json")
+            try BackupFileStore.writePrivate(JSONEncoder().encode(value), to: url, limit: BackupContents.settingsLimit)
+            mqttSettings = value
+            mqttError = false
+        } catch { mqttError = true }
     }
     func sendWebhook(_ status: ProbeStatus, snapshot: ProbeSnapshot? = nil, previous: ProbeStatus? = nil) {
         guard webhookSettings.enabled, webhookTask == nil, !fixtureMode else { return }

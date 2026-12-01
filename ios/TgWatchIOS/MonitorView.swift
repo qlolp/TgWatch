@@ -78,6 +78,7 @@ struct MonitorView: View {
                         NavigationLink("latencyReport") { LatencyReportView(controller: controller) }
                         NavigationLink("shareStatus") { ShareStatusView(controller: controller) }
                         NavigationLink("webhook") { WebhookView(controller: controller) }
+                        NavigationLink("mqtt") { MqttView(controller: controller) }
                     } label: { Label("moreOptions", systemImage: "ellipsis.circle") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
