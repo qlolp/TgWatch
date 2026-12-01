@@ -2,7 +2,10 @@ package ru.tgwatch
 
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import android.content.Context
@@ -23,6 +26,17 @@ class WebhookSettingsIntegrationTest {
     private var previousEnabled: Boolean? = null
 
     private fun store() = ctx.getSharedPreferences(WebhookSettings.FILE, Context.MODE_PRIVATE)
+
+    private fun checkBoxes(dialog: android.app.AlertDialog): List<CheckBox> {
+        fun collect(view: View): List<CheckBox> = when (view) {
+            is CheckBox -> listOf(view)
+            is ViewGroup -> (0 until view.childCount).flatMap { collect(view.getChildAt(it)) }
+            else -> emptyList()
+        }
+        val custom = dialog.findViewById<View>(android.R.id.custom)
+        assertNotNull("Target chooser must use a custom view", custom)
+        return collect(custom!!)
+    }
 
     @Before fun clear() {
         previousEnabled = Prefs.isEnabled(ctx)
@@ -270,15 +284,14 @@ class WebhookSettingsIntegrationTest {
             scenario.onActivity { activity ->
                 val dialog = shown.get()
                 assertTrue(dialog.isShowing)
-                assertEquals(4, dialog.listView.adapter.count)
+                val boxes = checkBoxes(dialog)
+                assertEquals(4, boxes.size)
                 TargetSlots.visible(activity).forEachIndexed { index, id ->
-                    assertEquals(TargetNames.label(activity, id), dialog.listView.adapter.getItem(index))
-                    assertTrue("The actual initial checkbox must be rendered", dialog.listView.isItemChecked(index))
+                    assertEquals(TargetNames.label(activity, id), boxes[index].text.toString())
+                    assertTrue("The actual initial checkbox must be rendered", boxes[index].isChecked)
                     if (id != TargetId.MATRIX) {
-                        val row = dialog.listView.getChildAt(index - dialog.listView.firstVisiblePosition)
-                        assertNotNull("Click a rendered checkbox", row)
-                        dialog.listView.performItemClick(row, index, dialog.listView.adapter.getItemId(index))
-                        assertFalse(dialog.listView.isItemChecked(index))
+                        boxes[index].performClick()
+                        assertFalse(boxes[index].isChecked)
                     }
                 }
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()

@@ -56,11 +56,11 @@ class FavoritesOverviewActivity : Activity() {
     override fun onStart() {
         super.onStart()
         val filter = IntentFilter(MonitorService.ACTION_STATE_CHANGED)
-        if (Build.VERSION.SDK_INT >= RECEIVER_NOT_EXPORTED_API) {
-            registerReceiver(stateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(stateReceiver, filter)
-        }
+        registerReceiver(
+            stateReceiver,
+            filter,
+            if (Build.VERSION.SDK_INT >= RECEIVER_NOT_EXPORTED_API) Context.RECEIVER_NOT_EXPORTED else 0,
+        )
         render()
         scheduleTicker()
     }

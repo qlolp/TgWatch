@@ -135,7 +135,8 @@ class MonitorReliabilityIntegrationTest {
         val history = History.snapshot(ctx)
         val preferences = Prefs.sp(ctx).all.toMap()
         val pending = AtomicLong(-1)
-        field("checkSchedule").set(service, CheckSchedule({}, pending::set))
+        (field("scheduling").get(service) as CheckSchedulingCoordinator)
+            .replaceCheckScheduleForTest(CheckSchedule({}, pending::set))
         // A prior real service may still own physical endpoint permits after cancellation.
         // Interrupt after the first admitted probe is queued behind our occupied worker.
         val admitted = CountDownLatch(2)
@@ -196,7 +197,8 @@ class MonitorReliabilityIntegrationTest {
         val previous = seedOutage()
         val history = History.snapshot(ctx)
         val pending = AtomicLong(-1)
-        field("checkSchedule").set(service, CheckSchedule({}, pending::set))
+        (field("scheduling").get(service) as CheckSchedulingCoordinator)
+            .replaceCheckScheduleForTest(CheckSchedule({}, pending::set))
         val pool = object : ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, LinkedBlockingQueue<Runnable>()) {
             override fun execute(command: Runnable) {
                 Thread.currentThread().interrupt()
@@ -224,7 +226,8 @@ class MonitorReliabilityIntegrationTest {
         val previous = seedOutage()
         val history = History.snapshot(ctx)
         val schedule = CheckSchedule({}, {})
-        field("checkSchedule").set(service, schedule)
+        (field("scheduling").get(service) as CheckSchedulingCoordinator)
+            .replaceCheckScheduleForTest(schedule)
         val revision = schedule.begin()
         schedule.networkChanged(800L)
         publish(service, MonitorService.Status.OK, revision)
@@ -240,7 +243,8 @@ class MonitorReliabilityIntegrationTest {
         val preferences = Prefs.sp(ctx).all.toMap()
         val pending = AtomicLong(-1L)
         val schedule = CheckSchedule({}, pending::set)
-        field("checkSchedule").set(service, schedule)
+        (field("scheduling").get(service) as CheckSchedulingCoordinator)
+            .replaceCheckScheduleForTest(schedule)
         val probeType = Class.forName("ru.tgwatch.MonitorService\$Probe")
         val outcomes = listOf(ProbeOutcome("busy", ProbeGroup.MTPROTO, false, -1,
             "not measured", ProbeMeasurement.NOT_MEASURED))
@@ -262,7 +266,8 @@ class MonitorReliabilityIntegrationTest {
         val preferences = Prefs.sp(ctx).all.toMap()
         val pending = AtomicLong(-1L)
         val schedule = CheckSchedule({}, pending::set)
-        field("checkSchedule").set(service, schedule)
+        (field("scheduling").get(service) as CheckSchedulingCoordinator)
+            .replaceCheckScheduleForTest(schedule)
         val probeType = Class.forName("ru.tgwatch.MonitorService\$Probe")
         val outcomes = emptyList<ProbeOutcome>()
         val probe = probeType.declaredConstructors.first { it.parameterCount == 6 }.apply { isAccessible = true }
@@ -282,7 +287,8 @@ class MonitorReliabilityIntegrationTest {
         val history = History.snapshot(ctx)
         val preferences = Prefs.sp(ctx).all.toMap()
         val schedule = CheckSchedule({}, {})
-        field("checkSchedule").set(service, schedule)
+        (field("scheduling").get(service) as CheckSchedulingCoordinator)
+            .replaceCheckScheduleForTest(schedule)
         val revision = schedule.begin()
         (field("primaryChecks").get(service) as PrimaryCheckController).beginCheck()
         TargetPreferences.fence.bump(TargetId.TELEGRAM)

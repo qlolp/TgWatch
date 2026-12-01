@@ -35,7 +35,13 @@ internal class CheckSchedulingCoordinator(
     private val host: CheckSchedulingHost,
     private val alarmMinDelayMs: Long,
 ) {
-    val checkSchedule = CheckSchedule(resetBackoff, ::enqueueCheck)
+    @Volatile var checkSchedule = CheckSchedule(resetBackoff, ::enqueueCheck)
+        private set
+
+    /** Test seam: replace the schedule fence without rewiring MonitorService fields. */
+    internal fun replaceCheckScheduleForTest(schedule: CheckSchedule) {
+        checkSchedule = schedule
+    }
 
     val checkRunnable = Runnable {
         val targets = host.targetMonitoring()
