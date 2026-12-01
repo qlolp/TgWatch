@@ -10,6 +10,7 @@ class ScheduleDiagnostics {
         val idleObservedArrivals: Long = 0,
         val manualRequests: Long = 0,
         val overlappingRequests: Long = 0,
+        val inexactAlarmSchedules: Long = 0,
     )
     private var dueElapsed: Long? = null
     private var counters = Snapshot()
@@ -18,6 +19,11 @@ class ScheduleDiagnostics {
         dueElapsed = nowElapsed + delayMs.coerceAtLeast(0).coerceAtMost(Long.MAX_VALUE - nowElapsed)
     }
     @Synchronized fun canceled() { dueElapsed = null }
+    @Synchronized fun recordAlarmSchedule(exact: Boolean) {
+        if (!exact) {
+            counters = counters.copy(inexactAlarmSchedules = increment(counters.inexactAlarmSchedules))
+        }
+    }
     @Synchronized fun manual(overlapping: Boolean) {
         dueElapsed = null
         counters = counters.copy(manualRequests = increment(counters.manualRequests),

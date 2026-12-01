@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tgwatch.local/schemas/webhook-event.schema.json",
+  "title": "TgWatch webhook JSON payload",
+  "description": "Allowlisted keys from WebhookPayload.encode; v1 delivery/default JSON and v2 heartbeat freshness.",
+  "oneOf": [
+    {
+      "type": "object",
+      "title": "schema_version 1",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "service_id",
+        "event",
+        "status",
+        "previous_status",
+        "checked_at_ms",
+        "latency_ms",
+        "network"
+      ],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "service_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "event": {
+          "type": "string",
+          "enum": [
+            "unreachable",
+            "partial",
+            "network_lost",
+            "recovery",
+            "network_restored",
+            "test",
+            "heartbeat"
+          ]
+        },
+        "status": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "string",
+              "enum": ["OK", "PARTIAL", "DOWN", "NO_NETWORK"]
+            }
+          ]
+        },
+        "previous_status": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "string",
+              "enum": ["OK", "PARTIAL", "DOWN", "NO_NETWORK"]
+            }
+          ]
+        },
+        "checked_at_ms": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "integer", "minimum": 1 }
+          ]
+        },
+        "latency_ms": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "integer", "minimum": 0 }
+          ]
+        },
+        "network": {
+          "type": "string",
+          "enum": ["WIFI", "CELLULAR", "VPN", "ETHERNET", "OTHER", "UNKNOWN"]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "schema_version 2",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "service_id",
+        "event",
+        "status",
+        "previous_status",
+        "checked_at_ms",
+        "latency_ms",
+        "network",
+        "sent_at_ms",
+        "monitoring",
+        "is_stale"
+      ],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "service_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "event": {
+          "type": "string",
+          "enum": [
+            "unreachable",
+            "partial",
+            "network_lost",
+            "recovery",
+            "network_restored",
+            "test",
+            "heartbeat"
+          ]
+        },
+        "status": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "string",
+              "enum": ["OK", "PARTIAL", "DOWN", "NO_NETWORK"]
+            }
+          ]
+        },
+        "previous_status": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "string",
+              "enum": ["OK", "PARTIAL", "DOWN", "NO_NETWORK"]
+            }
+          ]
+        },
+        "checked_at_ms": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "integer", "minimum": 1 }
+          ]
+        },
+        "latency_ms": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "integer", "minimum": 0 }
+          ]
+        },
+        "network": {
+          "type": "string",
+          "enum": ["WIFI", "CELLULAR", "VPN", "ETHERNET", "OTHER", "UNKNOWN"]
+        },
+        "sent_at_ms": { "type": "integer", "minimum": 1 },
+        "monitoring": { "type": "boolean" },
+        "is_stale": { "type": "boolean" }
+      }
+    }
+  ]
+}

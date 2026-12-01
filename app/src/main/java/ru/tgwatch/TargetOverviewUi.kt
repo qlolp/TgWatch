@@ -25,7 +25,7 @@ internal class TargetOverviewUi(private val activity: Activity, private val goal
             setPadding(padding, padding, padding, padding)
         }
         content.addView(TextView(activity).apply { setText(R.string.target_overview_note) })
-        goals().forEach { id -> content.addView(row(id, now, elapsed)) }
+        TargetFavorites.ordered(activity, goals()).forEach { id -> content.addView(row(id, now, elapsed)) }
         dialog = AlertDialog.Builder(activity).setTitle(R.string.target_overview_title)
             .setView(ScrollView(activity).apply { addView(content) })
             .setNegativeButton(android.R.string.ok, null).create().also { it.show() }
@@ -38,7 +38,8 @@ internal class TargetOverviewUi(private val activity: Activity, private val goal
         val state = TargetOverviewPolicy.state(TargetOverviewInput(snapshot, MonitorService.running,
             TargetPreferences.definition(activity, id).enabled,
             TargetSettingsExecutor.busy(id) || TargetConfigTransactions.isPending(id), now, elapsed))
-        val name = TargetNames.label(activity, id)
+        val favorite = if (TargetFavorites.isFavorite(activity, id)) "★ " else ""
+        val name = favorite + TargetNames.label(activity, id)
         val summary = when (state) {
             TargetOverviewState.OFF -> activity.getString(R.string.target_overview_off)
             TargetOverviewState.PENDING -> activity.getString(R.string.target_settings_busy)

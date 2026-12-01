@@ -36,11 +36,24 @@ Android release/API, build fingerprint (только в локальных за�
 версию TgWatch и патч безопасности; значения в скобках — требуемая выборка, а
 не утверждение о наличии конкретного аппарата.
 
-| Представитель | Требуемая идентификация устройства / ОС | OEM-сценарии | Статус и физические результаты |
-|---|---|---|---|
-| Pixel / stock Android | Модель: **не предоставлена**; Android/API/build: **не измерены** | Doze, App Standby, boot/Direct Boot, force-stop/process death, exact alarms, Wi-Fi/mobile/VPN/captive portal/DNS | **BLOCKED — физического Pixel нет; задержки и батарея не измерены** |
-| Samsung Galaxy / One UI | Модель: **не предоставлена**; Android/API/One UI/build: **не измерены** | Все stock-сценарии + «Never auto sleeping apps» и «Unrestricted» | **BLOCKED — физического Samsung нет; задержки и батарея не измерены** |
-| Xiaomi / HyperOS | Модель: **не предоставлена**; Android/API/HyperOS/build: **не измерены** | Все stock-сценарии + Battery saver «No restrictions» и Autostart | **BLOCKED — физического Xiaomi нет; задержки и батарея не измерены** |
+| Представитель | Требуемая идентификация устройства / ОС | OEM-сценарии | p50/p95 result age (s) | Daily mAh (абс.) | Статус |
+|---|---|---|---:|---:|---|
+| Pixel / stock Android | Модель: **не предоставлена**; Android/API/build: **не измерены** | Doze, App Standby, boot/Direct Boot, force-stop/process death, exact/inexact alarms, Wi-Fi/mobile/VPN/captive portal/DNS | **UNMEASURED** | **UNMEASURED** | **BLOCKED — физического Pixel нет** |
+| Samsung Galaxy / One UI | Модель: **не предоставлена**; Android/API/One UI/build: **не измерены** | Все stock-сценарии + «Never auto sleeping apps» и «Unrestricted» | **UNMEASURED** | **UNMEASURED** | **BLOCKED — физического Samsung нет** |
+| Xiaomi / HyperOS | Модель: **не предоставлена**; Android/API/HyperOS/build: **не измерены** | Все stock-сценарии + Battery saver «No restrictions» и Autostart | **UNMEASURED** | **UNMEASURED** | **BLOCKED — физического Xiaomi нет** |
+
+**Протокол измерения (заполнить локально, не в git):**
+
+1. **Result age** — для каждого профиля (Telegram 30 s / 300 s и т.д.) ≥10 суток
+   с `scripts/android-device-evidence.py summarize`: p50/p95 `check_interval_ms` и
+   `probe_latency_ms`; p50/p95 **detection** только по контролируемым переходам
+   (отметка времени события → первая положительная запись).
+2. **Daily mAh** — `batterystats` before/after на окне ≥23 h без USB; записать
+   delta UID TgWatch и конвертировать в mAh по ёмкости батареи (локальная
+   таблица). Не публикуйте сырые dumps.
+3. Повторить для baseline (power saver off) и economy (опция доп. целей on).
+4. Заменить **UNMEASURED** только числами из выполненного прогона; эмулятор не
+   закрывает строку.
 
 После получения телефона замените «не предоставлена» только фактически снятыми
 сведениями. Для сравнений батареи заполните отдельную строку результатов на каждое

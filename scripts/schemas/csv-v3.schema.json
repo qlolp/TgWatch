@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tgwatch.local/schemas/csv-v3.schema.json",
+  "title": "TgWatch history CSV (v3 and legacy v1)",
+  "description": "Structured rules for interchange CSV produced by TargetCsv.encode and HistoryCSV.export. Field order is fixed.",
+  "type": "object",
+  "required": ["format", "header", "column_order", "row_rules"],
+  "properties": {
+    "format": {
+      "type": "string",
+      "enum": ["tgwatch-history-csv"]
+    },
+    "variants": {
+      "type": "object",
+      "properties": {
+        "legacy_v1": {
+          "type": "object",
+          "properties": {
+            "column_count": { "const": 5 },
+            "header": {
+              "const": "from_utc,until_utc,status,duration_ms,latency_ms"
+            },
+            "target_id_implicit": { "const": "telegram" }
+          }
+        },
+        "v3": {
+          "type": "object",
+          "properties": {
+            "column_count": { "const": 9 },
+            "header": {
+              "const": "from_utc,until_utc,status,duration_ms,latency_ms,clock_epoch,in_current_statistics,target_id,endpoint_revision"
+            }
+          }
+        }
+      }
+    },
+    "header": {
+      "type": "string",
+      "description": "First line of the file; must match Android TargetCsv.HEADER or iOS HistoryCSV.header / legacyHeader."
+    },
+    "column_order": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "v3 field order (indices 0..8)."
+    },
+    "row_rules": {
+      "type": "object",
+      "properties": {
+        "from_utc": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+        },
+        "until_utc": { "$ref": "#/properties/row_rules/properties/from_utc" },
+        "status": {
+          "type": "string",
+          "enum": ["OK", "PARTIAL", "DOWN", "TG_DOWN", "NO_NETWORK", "UNKNOWN"]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600000,
+          "description": "Must equal until_utc minus from_utc in milliseconds when parsed as UTC."
+        },
+        "latency_ms": {
+          "description": "Non-negative integer latency, empty when unmeasured (Android export), or -1 in some imports.",
+          "oneOf": [
+            { "type": "integer", "minimum": 0, "maximum": 600000 },
+            { "type": "string", "maxLength": 0 }
+          ]
+        },
+        "clock_epoch_v3": { "type": "string", "pattern": "^[0-9]+$" },
+        "in_current_statistics_v3": { "type": "string", "enum": ["true", "false"] },
+        "target_id_v3": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "maxLength": 32
+        },
+        "endpoint_revision_v3": { "type": "string", "pattern": "^[0-9]+$" }
+      }
+    }
+  },
+  "column_order": [
+    "from_utc",
+    "until_utc",
+    "status",
+    "duration_ms",
+    "latency_ms",
+    "clock_epoch",
+    "in_current_statistics",
+    "target_id",
+    "endpoint_revision"
+  ],
+  "header": "from_utc,until_utc,status,duration_ms,latency_ms,clock_epoch,in_current_statistics,target_id,endpoint_revision",
+  "format": "tgwatch-history-csv",
+  "variants": {
+    "legacy_v1": {
+      "column_count": 5,
+      "header": "from_utc,until_utc,status,duration_ms,latency_ms",
+      "target_id_implicit": "telegram"
+    },
+    "v3": {
+      "column_count": 9,
+      "header": "from_utc,until_utc,status,duration_ms,latency_ms,clock_epoch,in_current_statistics,target_id,endpoint_revision"
+    }
+  }
+}

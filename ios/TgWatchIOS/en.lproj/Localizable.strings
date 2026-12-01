@@ -124,11 +124,32 @@
 "webhookEnabled" = "Enable delivery";
 "webhookAddress" = "New HTTPS address (empty = keep saved)";
 "webhookJSON" = "JSON format";
+"webhookJSONV2" = "JSON v2 (heartbeat freshness)";
+"webhookHeartbeat" = "Periodic heartbeat (5 min, v2 only)";
+"incidentCenter" = "Incident center";
+"incidentCenterHint" = "Recent outages and status changes across your catalog. No probe addresses or health criteria.";
+"incidentCenterEmpty" = "No incidents in the last seven days.";
+"tgwbImport" = "Import Android TGWB";
+"tgwbImportHint" = "Read-only import of public Android backup histories. Does not restore webhook URLs, probe endpoints or health criteria.";
+"tgwbImportFailed" = "Could not decrypt or parse this backup.";
+"backupPassword" = "Backup password (12–256 characters)";
 "webhookSaved" = "Settings saved";
 "webhookTest" = "Send test event";
 "webhookDelivered" = "Delivered";
 "webhookFailed" = "Could not save or deliver. Check address, connection and endpoint response.";
 "webhookPrivacy" = "Only public target ID, status and timestamp are sent. No history, probe address or health criteria. No redirects; one request at a time. Events during an ongoing delivery are not queued; failed deliveries are not retried automatically.";
+
+"mqtt" = "MQTT (experimental)";
+"mqttExperimental" = "Experimental — no MQTT delivery yet.";
+"mqttHint" = "Broker host, port, TLS and topic for future observation delivery. Disabled by default. Not included in backup.";
+"mqttEnabled" = "Enable MQTT (stub)";
+"mqttHost" = "Broker host";
+"mqttPort" = "Port";
+"mqttTls" = "Use TLS";
+"mqttTopic" = "Topic";
+"mqttSaved" = "Settings saved";
+"mqttFailed" = "Could not save. Check host, port and topic.";
+"mqttPrivacy" = "Broker settings stay on this device. No network connection is opened while disabled or in this experimental build.";
 
 "profileCustom" = "Custom interval";
 

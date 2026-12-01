@@ -42,8 +42,36 @@ public struct WebhookSettings: Codable, Equatable, Sendable {
     public var enabled: Bool
     public var address: String
     public var json: Bool
-    public init(enabled: Bool = false, address: String = "", json: Bool = true) {
-        self.enabled = enabled; self.address = address; self.json = json
+    public var jsonV2: Bool
+    public var heartbeatEnabled: Bool
+
+    public init(enabled: Bool = false, address: String = "", json: Bool = true, jsonV2: Bool = false, heartbeatEnabled: Bool = false) {
+        self.enabled = enabled
+        self.address = address
+        self.json = json
+        self.jsonV2 = jsonV2
+        self.heartbeatEnabled = heartbeatEnabled
     }
-    public var valid: Bool { address.utf8.count <= 1024 && (!enabled || WebhookAddress.isValid(address)) }
+
+    public var format: WebhookFormat {
+        guard json else { return .text }
+        return jsonV2 ? .jsonV2 : .jsonV1
+    }
+
+    public var valid: Bool {
+        address.utf8.count <= 1024 && (!enabled || WebhookAddress.isValid(address)) && (!heartbeatEnabled || jsonV2)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, address, json, jsonV2, heartbeatEnabled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try container.decode(Bool.self, forKey: .enabled)
+        address = try container.decode(String.self, forKey: .address)
+        json = try container.decodeIfPresent(Bool.self, forKey: .json) ?? true
+        jsonV2 = try container.decodeIfPresent(Bool.self, forKey: .jsonV2) ?? false
+        heartbeatEnabled = try container.decodeIfPresent(Bool.self, forKey: .heartbeatEnabled) ?? false
+    }
 }

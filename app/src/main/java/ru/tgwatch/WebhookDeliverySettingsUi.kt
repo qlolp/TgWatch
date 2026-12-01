@@ -3,7 +3,10 @@ package ru.tgwatch
 import android.app.Activity
 import android.app.AlertDialog
 import android.view.WindowManager
+import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.Toast
 import android.widget.TextView
@@ -26,6 +29,10 @@ internal class WebhookDeliverySettingsUi(private val activity: Activity, private
         }
         column.addView(TextView(activity).apply {
             setText(R.string.webhook_heartbeat_help)
+            isSaveEnabled = false
+        })
+        column.addView(TextView(activity).apply {
+            setText(R.string.webhook_targets_help)
             isSaveEnabled = false
         })
         format.id = AutomationSettingsActivity.ID_WEBHOOK_FORMAT
@@ -51,18 +58,54 @@ internal class WebhookDeliverySettingsUi(private val activity: Activity, private
         val goals = TargetSlots.visible(activity)
         val current = WebhookSettings.configuration(activity, receiverId())
         val selected = BooleanArray(goals.size) { goals[it].wire in current.services }
+        val checks = goals.map {
+            CheckBox(activity).apply {
+                text = TargetNames.label(activity, it)
+                isChecked = it.wire in current.services
+            }
+        }
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (DIALOG_PAD_DP * activity.resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            addView(TextView(activity).apply { setText(R.string.webhook_targets_help) })
+            addView(presetChips(checks, goals))
+            checks.forEach { addView(it) }
+        }
         return secure(AlertDialog.Builder(activity).setTitle(R.string.webhook_targets_title)
-            .setMultiChoiceItems(goals.map { TargetNames.label(activity, it) }.toTypedArray(),
-                selected) { _, index, checked ->
-                selected[index] = checked
-            }.setNegativeButton(R.string.dialog_cancel, null)
+            .setView(content).setNegativeButton(R.string.dialog_cancel, null)
             .setPositiveButton(R.string.dialog_save) { _, _ ->
+                checks.forEachIndexed { index, box -> selected[index] = box.isChecked }
                 if (WebhookSettings.setTargetsResult(activity, receiverId(),
                         goals.filterIndexed { index, _ -> selected[index] }.map { it.wire }.toSet()) !=
                     WebhookSettings.WriteResult.SAVED)
                     Toast.makeText(activity, R.string.automation_storage_error, Toast.LENGTH_SHORT).show()
                 refresh()
             }.create())
+    }
+
+    private fun presetChips(checks: List<CheckBox>, goals: List<TargetId>): HorizontalScrollView {
+        val builtIn = setOf(TargetId.TELEGRAM, TargetId.MATRIX, TargetId.WHATSAPP)
+        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        fun chip(label: Int, wires: Set<String>) {
+            row.addView(Button(activity).apply {
+                text = activity.getString(label)
+                isAllCaps = false
+                setOnClickListener {
+                    checks.forEachIndexed { index, box ->
+                        box.isChecked = goals[index].wire in wires
+                    }
+                }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = (CHIP_GAP_DP * activity.resources.displayMetrics.density).toInt()
+            })
+        }
+        chip(R.string.webhook_targets_preset_all, goals.map { it.wire }.toSet())
+        chip(R.string.webhook_targets_preset_builtin, builtIn.map { it.wire }.toSet())
+        chip(R.string.webhook_targets_preset_telegram, setOf(TargetId.TELEGRAM.wire))
+        chip(R.string.webhook_targets_preset_custom, goals.filter { it.isCustom }.map { it.wire }.toSet())
+        return HorizontalScrollView(activity).apply { addView(row) }
     }
 
     fun chooseFormat(): AlertDialog {
@@ -107,5 +150,9 @@ internal class WebhookDeliverySettingsUi(private val activity: Activity, private
         WebhookFormat.JSON_V2 -> R.string.webhook_format_json_v2
     }
 
-    private companion object { const val BUTTON_DP = 48 }
+    private companion object {
+        const val BUTTON_DP = 48
+        const val DIALOG_PAD_DP = 12
+        const val CHIP_GAP_DP = 8
+    }
 }

@@ -21,6 +21,8 @@
     <string name="copy_primary_android_probe_network_is_switching">"Network is switching"</string>
     <string name="copy_primary_android_probe_wi_fi_sign_in">"Wi-Fi sign-in required"</string>
     <string name="copy_primary_android_probe_network_captive_portal">"Network: %1$s; captive portal"</string>
+    <string name="copy_primary_android_probe_network_not_validated">"Network: %1$s; login or validation pending"</string>
+    <string name="copy_primary_android_probe_network_no_internet">"Network: %1$s; no internet access"</string>
     <string name="copy_primary_android_probe_network_check">"Network: %1$s\nCheck: %2$s\n"</string>
     <string name="copy_primary_android_probe_mtproto_handshake_only_without">"\nMTProto: handshake only, without authorization. Message delivery is not checked. "</string>
     <string name="copy_primary_android_probe_a_proxy_configured_inside">"A proxy configured inside Telegram is not used here."</string>

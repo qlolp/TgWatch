@@ -102,7 +102,7 @@ public enum BackupFileStore {
         try stage.setResourceValues(stageFlags)
         for (path, data) in payload.files {
             let url = stage.appendingPathComponent(path)
-            if path == "services-v1.json" || path.hasSuffix("webhook.json") {
+            if path == "services-v1.json" || path.hasSuffix("webhook.json") || path.hasSuffix("mqtt.json") {
                 try writePrivate(data, to: url, limit: BackupContents.fileLimit(path))
             } else {
                 try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

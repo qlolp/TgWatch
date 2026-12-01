@@ -33,6 +33,20 @@ import Foundation
     }
     public func checkNow() {
         guard active, batch == nil else { return }
+        startCheck(requiresActive: true)
+    }
+
+    /// Bounded probe for BGAppRefresh / BGProcessing while the scene may be inactive.
+    public func runBackgroundCheck() async {
+        guard batch == nil else {
+            await batch?.value
+            return
+        }
+        startCheck(requiresActive: false)
+        await batch?.value
+    }
+
+    private func startCheck(requiresActive: Bool) {
         if snapshot != nil && !isFresh() { epoch &+= 1; snapshot = nil }
         if pathUnavailable {
             let time = now()
@@ -44,8 +58,11 @@ import Foundation
         batch = Task { [weak self, runner] in
             do {
                 let result = try await runner.check(epoch: capturedEpoch)
-                if let self, !Task.isCancelled, self.active, self.epoch == capturedEpoch,
-                   self.generation == capturedGeneration, result.epoch == capturedEpoch { self.accept(result) }
+                if let self, !Task.isCancelled, self.epoch == capturedEpoch,
+                   self.generation == capturedGeneration, result.epoch == capturedEpoch,
+                   !requiresActive || self.active {
+                    self.accept(result)
+                }
             } catch { /* Cancellation and failed admission are never recorded as outages. */ }
             guard let self else { return }
             // Keep ownership until transport teardown finishes, even after cancel().

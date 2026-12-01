@@ -41,7 +41,10 @@ internal class TargetSelectionUi(private val activity: Activity, saved: Bundle?,
             }
         }
         activity.findViewById<Button>(R.id.btnTargetSettings).setOnClickListener { settings() }
-        activity.findViewById<Button>(R.id.btnTargetOverview).setOnClickListener { overview.show() }
+        activity.findViewById<Button>(R.id.btnTargetOverview).apply {
+            setOnClickListener { overview.show() }
+            setOnLongClickListener { FavoritesOverviewActivity.open(activity); true }
+        }
         add.setOnClickListener { addCustom() }
         activity.findViewById<Button>(R.id.btnToggle).setOnClickListener {
             val busy = TargetSettingsExecutor.busy(selected)

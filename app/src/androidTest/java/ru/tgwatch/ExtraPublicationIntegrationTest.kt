@@ -36,7 +36,8 @@ class ExtraPublicationIntegrationTest {
             .apply { isAccessible = true }.invoke(service, ctx)
         field("cm").set(service, cm)
         val schedule = CheckSchedule({}, {})
-        field("checkSchedule").set(service, schedule)
+        (field("scheduling").get(service) as CheckSchedulingCoordinator)
+            .replaceCheckScheduleForTest(schedule)
         val coordinator = field("extraCoordinator").get(service) as ExtraProbeCoordinator
         assertTrue(preferences.edit().putBoolean("enabled", true).commit())
         field("activeService").set(null, service)

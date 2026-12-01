@@ -25,6 +25,7 @@ require(sourceVersion.matches(Regex("(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,2})\\
 }
 val versionParts = sourceVersion.split(".").map { it.toLong() }
 val sourceVersionCode = versionParts[0] * 1_000_000L + versionParts[1] * 1_000L + versionParts[2]
+val enableR8 = providers.gradleProperty("tgwatch.enableR8").map(String::toBoolean).orElse(false)
 require(sourceVersionCode in 1L..2147483647L) { "Version exceeds Android versionCode range" }
 require(!providers.gradleProperty("versionCode").isPresent && !providers.gradleProperty("versionName").isPresent &&
     !providers.environmentVariable("TGWATCH_VERSION_CODE").isPresent &&
@@ -54,7 +55,14 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            val shrinkRelease = enableR8.get()
+            isMinifyEnabled = shrinkRelease
+            if (shrinkRelease) {
+                proguardFiles(
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
+                    "proguard-rules.pro",
+                )
+            }
             // Unsigned local assembly is allowed; publication requires the production key.
             if (!releaseStore.isNullOrBlank()) signingConfig = signingConfigs.getByName("production")
         }

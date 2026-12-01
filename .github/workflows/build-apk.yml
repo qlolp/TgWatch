@@ -29,6 +29,8 @@ jobs:
           persist-credentials: false
           # Legacy wrapper regressions inspect the immutable historical commit.
           fetch-depth: 0
+      - name: Validate interchange contracts (CSV and webhook fixtures)
+        run: bash scripts/validate-contracts.sh
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -58,9 +60,7 @@ jobs:
       - name: Audit all exact resolved runtime and test dependencies against OSV
         run: python3 scripts/dependency-audit.py app/build/reports/dependencies/resolved.json app/build/reports/dependencies/osv-report.json
       - name: Install pinned Trivy scanner
-        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
-        with:
-          version: v0.75.0
+        run: bash scripts/install-trivy.sh v0.75.0
       - name: Gate release runtime SBOM on HIGH and CRITICAL vulnerabilities
         run: bash scripts/scan-sbom.sh app/build/reports/sbom/TgWatch.sbom.cdx.json app/build/reports/sbom/TgWatch.trivy.json
       - name: SBOM and vulnerability scan reports
@@ -132,11 +132,33 @@ jobs:
       - name: Dedicated task refuses to run without the TLS fixture
         run: |
           mkdir -p build/mqtt-tls
-          if env -u TGWATCH_MQTT_FIXTURE bash ./gradlew :app:mqttTlsIntegrationTest --no-daemon > build/mqtt-tls/no-fixture.log 2>&1; then
-            echo 'MQTT integration unexpectedly passed without a fixture' >&2
-            exit 1
-          fi
-          grep -F 'Run scripts/test-mqtt-tls.sh to create the real TLS broker fixture' build/mqtt-tls/no-fixture.log
+          # Cold plugin resolution can flake on Maven; warm once with retries before the gate.
+          for attempt in 1 2 3; do
+            if bash ./gradlew help --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo 'Gradle plugin warm-up failed after retries' >&2
+              exit 1
+            fi
+            sleep $((attempt * 5))
+          done
+          expected='Run scripts/test-mqtt-tls.sh to create the real TLS broker fixture'
+          for attempt in 1 2 3; do
+            if env -u TGWATCH_MQTT_FIXTURE bash ./gradlew :app:mqttTlsIntegrationTest --no-daemon > build/mqtt-tls/no-fixture.log 2>&1; then
+              echo 'MQTT integration unexpectedly passed without a fixture' >&2
+              exit 1
+            fi
+            if grep -Fq "$expected" build/mqtt-tls/no-fixture.log; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo 'Fixture gate did not emit the expected refusal after retries' >&2
+              cat build/mqtt-tls/no-fixture.log >&2
+              exit 1
+            fi
+            sleep $((attempt * 5))
+          done
       - name: Real authenticated TLS broker and independent subscriber
         run: bash scripts/test-mqtt-tls.sh
       - name: Actual broker evidence and JUnit reports
@@ -640,9 +662,7 @@ jobs:
       - name: Audit exact Wear runtime and test dependencies against OSV
         run: python3 scripts/dependency-audit.py wear/build/reports/dependencies/resolved.json wear/build/reports/dependencies/osv-report.json
       - name: Install pinned Trivy scanner
-        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
-        with:
-          version: v0.75.0
+        run: bash scripts/install-trivy.sh v0.75.0
       - name: Gate Wear runtime SBOM on HIGH and CRITICAL vulnerabilities
         run: bash scripts/scan-sbom.sh wear/build/reports/sbom/TgWatch-wear.sbom.cdx.json wear/build/reports/sbom/TgWatch-wear.trivy.json
       - name: Wear SBOM scan reports

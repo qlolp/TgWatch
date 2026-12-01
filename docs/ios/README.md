@@ -59,7 +59,8 @@ The foreground monitor offers Economy (60 seconds), Balanced (30 seconds), and F
 in `preferences.json`. iOS does not provide Android's continuous foreground service: checks stop
 when the app becomes inactive.
 
-Statistics cover the last 24 hours or 7 days: availability, observation coverage, check count,
+Statistics cover the last 24 hours or 7 days: availability (OK / assessed service time),
+`CoverageStats` / `ObservationCoverage` (Android-aligned assessment vs completeness), check count,
 outage count, longest outage, up to 100 recent episodes, mean recovery time and a state chart. Availability excludes offline and unknown time.
 Outages and their duration are clipped to the report window; unknown gaps split episodes.
 Mean recovery time includes only episodes with an observed beginning and uninterrupted recovery
@@ -116,12 +117,26 @@ network changes and clock rollback reset recovery continuity. The event journal 
 day or week; Telegram stores the fastest confirmed MTProto reply. Share status previews a fixed
 public snapshot before opening the system share sheet.
 
-Optional per-target webhooks support plain text and Android's JSON v1 eight-key allowlist;
-network is currently UNKNOWN. Test events have null measurement fields. One request per target,
-5-second request / 10-second resource deadline, no redirects, cookies or cache. In-flight events
-are not queued and failures are not retried. Changing the recipient cancels the prior request and
-prevents its result from overwriting the new recipient's delivery state. The address is private,
-file-protected and excluded from system backups. No JSON v2 heartbeat is claimed.
+Optional per-target webhooks support plain text, Android JSON v1 (eight-key allowlist), and
+opt-in JSON v2 with `sent_at_ms`, `monitoring`, and `is_stale`. V2 heartbeats fire at most every
+five minutes while the app is running and delivery is enabled; they are not a background guarantee.
+Network reflects the active path (Wi‑Fi, cellular, etc.). Test events have null measurement fields.
+One request per target, 5-second request / 10-second resource deadline, no redirects, cookies or cache.
+In-flight events are not queued and failures are not retried. Changing the recipient cancels the
+prior request and prevents its result from overwriting the new recipient's delivery state. The address
+is private, file-protected and excluded from system backups.
+
+**Opportunistic background:** `BGAppRefreshTask` / `BGProcessingTask` identifiers are registered.
+When iOS grants a refresh slot, the catalog may run bounded checks on targets that still have
+monitoring enabled. This is not Android foreground-service parity: checks remain unreliable while
+suspended, and no continuous background monitoring is promised.
+
+**Incident center:** Aggregates up to 200 recent outage and status-change episodes across catalog
+monitors (seven-day window). Outage episodes reuse `HistoryAnalytics` / `OutageEpisode`; no private URLs.
+
+**Android TGWB import (read-only):** Password-protected TGWB v3 containers decrypt with the same
+PBKDF2-HMAC-SHA256 (600000) + AES-256-GCM rules as Android `TargetPortableBackup`. Only public JSON
+histories import into matching iOS targets; credentials and endpoints never enter the parser.
 
 ## Slow-response alerts
 
@@ -164,8 +179,8 @@ skip history rows and alerts without stopping the visible check. The report spli
 Wi-Fi, mobile, Ethernet or no network. Previous endpoint revisions can be listed read-only.
 ntfy is a preset that only composes the existing webhook address.
 
-Still absent: Android TGWB import, MQTT, Tasker/broadcast adapters, and a promise of
-locked-screen monitoring. The iOS backup format is intentionally separate from TGWB.
+Still absent: MQTT, Tasker/broadcast adapters, and a promise of locked-screen monitoring.
+The iOS encrypted backup format remains separate from TGWB; TGWB import is history-only.
 
 No analytics, cookies, shared diagnostic logs or account identifiers. Privacy manifest declares no
 tracking/collected data; current code does not use UserDefaults, file timestamp, disk-space or device-boot-time

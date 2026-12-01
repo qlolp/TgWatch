@@ -1,5 +1,24 @@
 # Реализованные возможности и решения развития
 
+## Программа радикального улучшения (после 1.27)
+
+Ветка `cursor/radical-upgrade-wave0-684e` (не в `main` на момент Wave 4):
+поэтапная модернизация **с измеримыми gates**, без смены UI-стека и без включения
+R8 по умолчанию. План-файл в репозитории не редактируется агентами; нормативные
+пороги Wave 4 — [`superpowers/specs/2026-12-01-evidence-stack-gates.md`](superpowers/specs/2026-12-01-evidence-stack-gates.md).
+
+| Wave | Содержание | В дереве ветки | Внешние блокеры |
+| --- | --- | --- | --- |
+| **0** | Семантика observation/coverage, JSON Schema + CSV fixtures, `validate-contracts.sh` | `2026-12-01-observation-semantics.md`, `scripts/schemas/*` | — |
+| **1** | Декомпозиция `MonitorService` (schedule, network, publication, teardown) | Kotlin controllers + тесты | Foreground lifecycle review (#79) |
+| **2** | Path honesty (`NO_NETWORK`), инфраструктура built-in TLS pins (без угаданных пинов в релизе), inexact alarm fallbacks, R8 opt-in docs | `BuiltInTlsPinning`, `NetworkPathPolicy`, `baseline-prof.txt` placeholder | **Измеренные SPKI** для ротации пинов на каждом сертификате |
+| **3** | Portable maintenance side channel, Wear sync protocol v1, TGWB import iOS, webhook v2 / incident center | `MaintenancePortableCodec`, `WearSyncProtocol`, iOS analytics | TGWB v6 maintenance **внутри** backup — отдельный дизайн |
+| **4** | Evidence gates doc, iOS MQTT skeleton (disabled), AGP9 follow-up note, history allocation baseline script | Этот коммит Wave 4 | **OEM battery matrix** (#75), **Developer ID / notarization** (#76), **F-Droid review** (#73), **Artifact Attestations** (`id-token: write` в workflow), **measured TLS pins** |
+
+Статус публикации 1.27.0 и attest-build-provenance по-прежнему в
+[1.27.0-publication-checklist.md](releases/1.27.0-publication-checklist.md).
+AGP 9 / SDK 37 — только отдельная ветка; см. [review/2026-12-01-agp9-followup.md](review/2026-12-01-agp9-followup.md).
+
 ## Итерация 1.27.0 — центр инцидентов и полнота наблюдений
 
 В рабочей ветке подготовлен кандидат [1.27.0](releases/1.27.0.md), ещё не опубликованный.
@@ -9,8 +28,11 @@
 UNKNOWN — пробелом данных и не превращается в outage. Группировка связанных карточек
 нескольких целей опциональна и не меняет истории, webhook или MQTT. Повторные Android
 проверки на API 26/29 сохраняют отдельные JUnit-результаты. Workflow для Artifact
-Attestations не добавлен из-за недостаточной области доступа; активная provenance
-и успешная публикация не заявляются.
+Attestations не добавлен из-за недостаточной области доступа (`id-token: write`);
+см. закомментированный фрагмент в
+[1.27.0-publication-checklist.md](releases/1.27.0-publication-checklist.md).
+Release job уже пишет `sha256sum` для APK; attest-build-provenance остаётся
+заблокированным. Активная provenance и успешная публикация не заявляются.
 
 ## Итерация 1.26.0 — сводка смены
 
@@ -67,7 +89,7 @@ review каталога F-Droid. [Exact-tag проверка1.25.1](https://gith
 
 | Этап | Отслеживание и граница готовности |
 | --- | --- |
-| Декомпозиция `MonitorService` | [#79](https://github.com/qlolp/TgWatch/issues/79): Telegram check/publication и ongoing notification извлечены в отдельные контроллеры; review foreground lifecycle остаётся. |
+| Декомпозиция `MonitorService` | [#79](https://github.com/qlolp/TgWatch/issues/79): проверка Telegram, ongoing notification, расписание/будильник (`CheckSchedulingCoordinator`), сеть (`NetworkTransitionHandler`), публикация (`TelegramPublicationController`) и teardown (`MonitorTeardownSequencer`) вынесены; review foreground lifecycle остаётся. |
 | Реальные Android/OEM и батарея | [#75](https://github.com/qlolp/TgWatch/issues/75): заполнить матрицу Pixel, Samsung и Xiaomi/HyperOS, измерить p50/p95 задержки и суточный расход. Эмулятор и локальная сборка не закрывают этот пункт. |
 | F-Droid | [#73](https://github.com/qlolp/TgWatch/issues/73): историческая независимая exact-tag сборка относится только к 1.24.1. Recipe build, byte/payload comparisons, maintainer review и upstream submission остаются; принятие каталогом не заявляется. |
 | macOS-дистрибутив | [#76](https://github.com/qlolp/TgWatch/issues/76): bundled Python и signing/notarization pipeline подготовлены; реальная Developer ID подпись, Apple notarization, stapling и Gatekeeper-проверка требуют credentials и остаются внешними. |

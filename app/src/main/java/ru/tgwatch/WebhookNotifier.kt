@@ -28,19 +28,16 @@ object WebhookNotifier {
     private val coordinators = arrayOfNulls<WebhookCoordinator>(WebhookSettings.MAX_RECEIVERS)
     @Volatile private var userAgent: String? = null
 
-    /** Called by the monitor for every published result; returns immediately. */
-    // The monitor worker must never fail because of this optional adapter.
+    /** Subscribes via [ObservationPublisher]; tests may call [deliverPublished] directly. */
     @Suppress("TooGenericExceptionCaught")
-    fun onPublished(ctx: Context, observation: WebhookObservation) {
+    internal fun deliverPublished(ctx: Context, observation: WebhookObservation) {
         for (id in 0 until WebhookSettings.MAX_RECEIVERS) {
             try {
                 coordinator(ctx, id).onPublished(observation)
             } catch (e: RuntimeException) {
-                // Optional delivery must never interrupt the monitor; log the class, never the address.
                 Log.w("TgWatch", "webhook publish: ${e.javaClass.simpleName}")
             }
         }
-        MqttNotifier.onPublished(ctx, observation)
     }
 
     /** Explicit user test from the settings screen, even while the switch is off; [done] runs on the main thread. */

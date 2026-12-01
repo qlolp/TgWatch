@@ -57,4 +57,12 @@ class ScheduleDiagnosticsTest {
         metrics.arrived(30_500, false)
         assertEquals(0L, metrics.snapshot().lateArrivals)
     }
+
+    @Test fun inexactAlarmSchedulesAreCountedSeparately() {
+        val metrics = ScheduleDiagnostics()
+        metrics.recordAlarmSchedule(exact = true)
+        metrics.recordAlarmSchedule(exact = false)
+        metrics.recordAlarmSchedule(exact = false)
+        assertEquals(2L, metrics.snapshot().inexactAlarmSchedules)
+    }
 }

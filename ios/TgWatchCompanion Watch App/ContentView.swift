@@ -8,8 +8,33 @@ struct ContentView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 List {
                     if let snapshot = sessionManager.snapshot, !snapshot.items.isEmpty {
+                        if let badge = snapshot.incidentBadge, badge.openOutages > 0 || badge.recentChanges > 0 {
+                            HStack {
+                                if badge.openOutages > 0 {
+                                    Label("\(badge.openOutages)", systemImage: "exclamationmark.triangle.fill")
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.orange)
+                                }
+                                if badge.recentChanges > 0 {
+                                    Label("\(badge.recentChanges)", systemImage: "arrow.triangle.2.circlepath")
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
                         ForEach(snapshot.items) { item in
                             itemRow(item, stale: snapshot.isStale(item, at: context.date))
+                        }
+                        if !snapshot.recentHistory.isEmpty {
+                            Section("Recent") {
+                                ForEach(snapshot.recentHistory) { entry in
+                                    HStack {
+                                        Text(entry.serviceID).lineLimit(1)
+                                        Spacer()
+                                        Text(entry.statusRaw).font(.caption2)
+                                    }
+                                }
+                            }
                         }
                     } else {
                         VStack(alignment: .leading, spacing: 6) {

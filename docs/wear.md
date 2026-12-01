@@ -1,8 +1,23 @@
 # Standalone Wear OS
 
+## Opt-in phone sync v1 (skeleton)
+
+Phone and wear share a bounded JSON snapshot in `probe-core` (`WearSyncProtocol` v1):
+public `id`, `status`, `checkedAt`, and `stale` per target — no endpoints or history.
+
+v1 ships encode/decode and no-op `Transport.publish` / `Transport.consume` only.
+The standalone watch remains authoritative when sync is off; Google Play Services
+are not required for this skeleton.
+
+Planned encrypted side channel (not wired in v1): magic `TGWSYNC1`, version, 12-byte
+nonce, AEAD ciphertext of `WearSyncProtocol.encode(snapshot)`, 16-byte tag. See
+`WearSyncBridge` (phone) and `WearSyncConsumer` (wear).
+
+---
+
 The `:wear` module is `ru.tgwatch.wear`, for Wear OS 3+/API30. It measures the
-watch's own active Android Network. It does not synchronize a phone's status,
-history or credentials, and does not need Google Play Services or Data Layer.
+watch's own active Android Network. By default it does not synchronize a phone's
+status, history or credentials, and does not need Google Play Services or Data Layer.
 The installed runtime graph is included in its separate release SBOM.
 
 Open TgWatch and tap **Check now**. One web endpoint and three rotating embedded

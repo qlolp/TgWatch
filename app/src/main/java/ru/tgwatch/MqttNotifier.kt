@@ -22,9 +22,8 @@ internal object MqttNotifier {
     private val transport = MqttTransport(io, SystemClock::elapsedRealtime)
     private var coordinator: WebhookCoordinator? = null
 
-    // The monitor worker must never fail because of this optional adapter.
     @Suppress("TooGenericExceptionCaught")
-    fun onPublished(ctx: Context, observation: WebhookObservation) {
+    internal fun deliverPublished(ctx: Context, observation: WebhookObservation) {
         try {
             coordinator(ctx).onPublished(observation)
         } catch (e: RuntimeException) {

@@ -2,6 +2,11 @@
 <resources>
     <string name="webhook_targets_current">Targets: %1$d of %2$d</string>
     <string name="webhook_targets_title">Send events and heartbeats for these targets</string>
+    <string name="webhook_targets_help">Choose which monitored targets this recipient reports. Telegram, Matrix, WhatsApp and custom HTTPS goals are independent; unselected targets are omitted from delivery.</string>
+    <string name="webhook_targets_preset_all">All visible</string>
+    <string name="webhook_targets_preset_builtin">Telegram · Matrix · WhatsApp</string>
+    <string name="webhook_targets_preset_telegram">Telegram only</string>
+    <string name="webhook_targets_preset_custom">Custom HTTPS</string>
     <string name="webhook_receiver_current">Recipient %1$d of %2$d</string>
     <string name="webhook_receiver_title">Webhook recipient</string>
     <string name="webhook_receiver_label">Recipient %1$d</string>

@@ -10,14 +10,10 @@ final class CompanionBridge: NSObject, WCSessionDelegate {
     private let appGroupID = "group.ru.tgwatch.ios"
     private var lastSnapshotData: Data?
     private weak var catalogRef: ServiceCatalog?
+    private var sessionActivated = false
 
     override init() {
         super.init()
-        if WCSession.isSupported() {
-            let session = WCSession.default
-            session.delegate = self
-            session.activate()
-        }
     }
 
     func register(catalog: ServiceCatalog) {
@@ -63,7 +59,27 @@ final class CompanionBridge: NSObject, WCSessionDelegate {
             )
         }
 
-        let companionSnapshot = CompanionSnapshot(generatedAt: Date(), items: items)
+        let now = Date()
+        let from = now.addingTimeInterval(-IncidentCenter.defaultWindow)
+        let sources = catalog.monitors.map {
+            IncidentCenter.Source(id: $0.definition.id, displayName: $0.definition.displayName, history: $0.history)
+        }
+        let incidents = IncidentCenter.build(sources: sources, from: from, to: now, limit: 50)
+        let openOutages = incidents.filter { $0.kind == .outage && $0.ongoing }.count
+        let recentChanges = incidents.filter { $0.kind != .outage }.count
+        var historySlice: [CompanionSnapshot.HistorySliceEntry] = []
+        for monitor in catalog.monitors {
+            for entry in monitor.history.suffix(3) {
+                historySlice.append(.init(serviceID: monitor.definition.id, statusRaw: entry.status.rawValue, observedAt: entry.observedAt))
+            }
+        }
+        historySlice.sort { $0.observedAt > $1.observedAt }
+        let companionSnapshot = CompanionSnapshot(
+            generatedAt: now,
+            items: items,
+            incidentBadge: .init(openOutages: openOutages, recentChanges: recentChanges),
+            recentHistory: historySlice
+        )
         guard let data = try? JSONEncoder().encode(companionSnapshot) else { return }
         self.lastSnapshotData = data
 
@@ -75,12 +91,21 @@ final class CompanionBridge: NSObject, WCSessionDelegate {
         }
 
         // Send to Apple Watch
+        activateSessionIfNeeded()
         if WCSession.isSupported() {
             let session = WCSession.default
             if session.activationState == .activated {
                 try? session.updateApplicationContext(["snapshot": data])
             }
         }
+    }
+
+    private func activateSessionIfNeeded() {
+        guard !sessionActivated, WCSession.isSupported() else { return }
+        sessionActivated = true
+        let session = WCSession.default
+        session.delegate = self
+        session.activate()
     }
 
     // MARK: - WCSessionDelegate

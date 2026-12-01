@@ -18,9 +18,12 @@ import TgWatchCore
     @Published private(set) var webhookSettings = WebhookSettings()
     @Published private(set) var webhookDelivered: Bool?
     @Published private(set) var webhookError = false
+    @Published private(set) var mqttSettings = MqttSettings()
+    @Published private(set) var mqttError = false
     var onObservationPublished: (() -> Void)?
     private let webhookSender = WebhookSender()
     private var webhookTask: Task<Void, Never>?
+    private var heartbeatTask: Task<Void, Never>?
     private var webhookGeneration = 0
     private var lastObservedStatus: ProbeStatus?
     private var lastObservation: (date: Date, lifetime: Double)?
@@ -79,6 +82,11 @@ import TgWatchCore
             do { webhookSettings = try JSONDecoder().decode(WebhookSettings.self, from: Data(contentsOf: hookURL)) }
             catch { webhookError = true }
         }
+        let mqttURL = dataDirectory.appendingPathComponent("mqtt.json")
+        if FileManager.default.fileExists(atPath: mqttURL.path) {
+            do { mqttSettings = try JSONDecoder().decode(MqttSettings.self, from: Data(contentsOf: mqttURL)) }
+            catch { mqttError = true }
+        }
         session.onChange = { [weak self] in
             self?.objectWillChange.send()
             self?.onObservationPublished?() // Includes route/lifecycle/clock invalidation, not only new results.
@@ -97,6 +105,7 @@ import TgWatchCore
         }
         if !isFixture { path.start(queue: DispatchQueue(label: "ru.tgwatch.ios.path")) }
         Task { await reload() }
+        rescheduleHeartbeat()
     }
     private func save(_ snapshot: ProbeSnapshot) {
         if MaintenanceSchedule.active(maintenance, at: snapshot.finishedAt) {
@@ -195,7 +204,12 @@ import TgWatchCore
     func cancelInFlightWebhook() {
         webhookGeneration += 1
         webhookTask?.cancel()
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
     }
+
+    func historySnapshot() -> [HistoryEntry] { history }
+
     func saveWebhook(_ value: WebhookSettings) {
         guard value.valid else { webhookError = true; return }
         do {
@@ -204,16 +218,49 @@ import TgWatchCore
             try BackupFileStore.writePrivate(JSONEncoder().encode(value), to: url, limit: BackupContents.settingsLimit)
             webhookSettings = value; webhookError = false; webhookDelivered = nil
             webhookGeneration += 1; webhookTask?.cancel()
+            rescheduleHeartbeat()
         } catch { webhookError = true }
+    }
+
+    func saveMqtt(_ value: MqttSettings) {
+        guard value.valid else { mqttError = true; return }
+        do {
+            try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+            let url = dataDirectory.appendingPathComponent("mqtt.json")
+            try BackupFileStore.writePrivate(JSONEncoder().encode(value), to: url, limit: BackupContents.settingsLimit)
+            mqttSettings = value
+            mqttError = false
+        } catch { mqttError = true }
     }
     func sendWebhook(_ status: ProbeStatus, snapshot: ProbeSnapshot? = nil, previous: ProbeStatus? = nil) {
         guard webhookSettings.enabled, webhookTask == nil, !fixtureMode else { return }
-        let generation = webhookGeneration, settings = webhookSettings, targetID = definition.id
+        let event = WebhookEvent(serviceID: definition.id, snapshot: snapshot, previous: previous, networkWire: networkKind)
+        deliverWebhook(event)
+    }
+
+    private func deliverWebhook(_ event: WebhookEvent) {
+        guard webhookSettings.enabled, webhookTask == nil, !fixtureMode else { return }
+        let generation = webhookGeneration, settings = webhookSettings
         webhookTask = Task { [weak self, webhookSender] in
-            let delivered = (try? await webhookSender.send(settings: settings, event: WebhookEvent(serviceID: targetID, snapshot: snapshot, previous: previous))) == true
+            let delivered = (try? await webhookSender.send(settings: settings, event: event)) == true
             guard let self else { return }
             if generation == self.webhookGeneration && !Task.isCancelled { self.webhookDelivered = delivered }
             self.webhookTask = nil
+        }
+    }
+
+    private func rescheduleHeartbeat() {
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
+        guard webhookSettings.enabled, webhookSettings.heartbeatEnabled, webhookSettings.jsonV2, !fixtureMode else { return }
+        heartbeatTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(WebhookPayload.heartbeatIntervalSeconds))
+                guard let self, !Task.isCancelled else { return }
+                let snapshot = self.session.isFresh() ? self.session.snapshot : nil
+                let event = WebhookEvent.heartbeat(serviceID: self.definition.id, snapshot: snapshot, networkWire: self.networkKind)
+                self.deliverWebhook(event)
+            }
         }
     }
     func saveAlerts() {

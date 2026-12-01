@@ -14,9 +14,11 @@ actor WebhookSender {
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        if settings.json {
+        let format = settings.format
+        if format != .text {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(event)
+            let sentAt = Int64((Date().timeIntervalSince1970 * 1000).rounded())
+            request.httpBody = try WebhookPayload.encode(event: event, format: format, sentAtMilliseconds: format == .jsonV2 ? sentAt : nil).body
         } else {
             request.setValue("text/plain; charset=utf-8", forHTTPHeaderField: "Content-Type")
             request.httpBody = Data("TgWatch: \(event.serviceID) — \(event.status ?? "test")".utf8)
@@ -37,6 +39,8 @@ struct WebhookView: View {
     @State private var address = ""
     @State private var enabled = false
     @State private var json = true
+    @State private var jsonV2 = false
+    @State private var heartbeat = false
     @State private var saved = false
     @State private var topic = ""
     @State private var server = ""
@@ -50,8 +54,18 @@ struct WebhookView: View {
                 SecureField("endpointAddress", text: $address).textInputAutocapitalization(.never).autocorrectionDisabled()
                 Text("webhookAddress").font(.caption).foregroundStyle(.secondary)
                 Toggle("webhookJSON", isOn: $json)
+                if json {
+                    Toggle("webhookJSONV2", isOn: $jsonV2)
+                    Toggle("webhookHeartbeat", isOn: $heartbeat).disabled(!jsonV2)
+                }
                 Button("saveService") {
-                    controller.saveWebhook(.init(enabled: enabled, address: address.isEmpty ? controller.webhookSettings.address : address, json: json))
+                    controller.saveWebhook(.init(
+                        enabled: enabled,
+                        address: address.isEmpty ? controller.webhookSettings.address : address,
+                        json: json,
+                        jsonV2: jsonV2,
+                        heartbeatEnabled: heartbeat && jsonV2
+                    ))
                     saved = !controller.webhookError
                     address = ""
                 }.disabled(enabled && address.isEmpty && controller.webhookSettings.address.isEmpty)
@@ -81,6 +95,11 @@ struct WebhookView: View {
             }
         }
         .navigationTitle("webhook")
-        .onAppear { enabled = controller.webhookSettings.enabled; json = controller.webhookSettings.json }
+        .onAppear {
+            enabled = controller.webhookSettings.enabled
+            json = controller.webhookSettings.json
+            jsonV2 = controller.webhookSettings.jsonV2
+            heartbeat = controller.webhookSettings.heartbeatEnabled
+        }
     }
 }

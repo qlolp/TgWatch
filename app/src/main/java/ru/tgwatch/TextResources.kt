@@ -156,6 +156,10 @@ internal val textResources: Map<TextKey, Int> = mapOf(
     TextKey.COPY_PRIMARY_ANDROID_PROBE_WI_FI_SIGN_IN to R.string.copy_primary_android_probe_wi_fi_sign_in,
     TextKey.COPY_PRIMARY_ANDROID_PROBE_NETWORK_CAPTIVE_PORTAL to
         R.string.copy_primary_android_probe_network_captive_portal,
+    TextKey.COPY_PRIMARY_ANDROID_PROBE_NETWORK_NOT_VALIDATED to
+        R.string.copy_primary_android_probe_network_not_validated,
+    TextKey.COPY_PRIMARY_ANDROID_PROBE_NETWORK_NO_INTERNET to
+        R.string.copy_primary_android_probe_network_no_internet,
     TextKey.COPY_PRIMARY_ANDROID_PROBE_NETWORK_CHECK to R.string.copy_primary_android_probe_network_check,
     TextKey.COPY_PRIMARY_ANDROID_PROBE_MTPROTO_HANDSHAKE_ONLY_WITHOUT to
         R.string.copy_primary_android_probe_mtproto_handshake_only_without,

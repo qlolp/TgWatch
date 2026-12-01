@@ -21,6 +21,8 @@
     <string name="copy_primary_android_probe_network_is_switching">"Сеть переключается"</string>
     <string name="copy_primary_android_probe_wi_fi_sign_in">"Требуется вход в сеть Wi-Fi"</string>
     <string name="copy_primary_android_probe_network_captive_portal">"Сеть: %1$s; captive portal"</string>
+    <string name="copy_primary_android_probe_network_not_validated">"Сеть: %1$s; требуется вход или подтверждение"</string>
+    <string name="copy_primary_android_probe_network_no_internet">"Сеть: %1$s; нет доступа в интернет"</string>
     <string name="copy_primary_android_probe_network_check">"Сеть: %1$s\nПроверка: %2$s\n"</string>
     <string name="copy_primary_android_probe_mtproto_handshake_only_without">"\nMTProto: только приветствие без авторизации. Доставка сообщений не проверяется. "</string>
     <string name="copy_primary_android_probe_a_proxy_configured_inside">"Прокси, настроенный внутри Telegram, здесь не используется."</string>

@@ -1,0 +1,1 @@
+{"formatVersion":4,"createdAt":10000,"settings":{"interval_sec":30,"notify_slow":true},"targets":[{"id":"telegram","enabled":true,"intervalSec":30,"requiresEndpoint":false,"alerts":{"notifyOutage":true,"notifyRecovery":true,"notifySlow":true,"slowThresholdMs":1000}}],"observations":[["telegram",1000,2000,"DOWN",-1,0,0],["telegram",3000,4000,"OK",42,0,0]],"log":[]}

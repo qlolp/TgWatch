@@ -10,8 +10,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -63,6 +61,7 @@ class MonitorService : Service() {
     internal data class ExtraCheck(val token: ExtraProbeCoordinator.Token, val probe: NetworkProbe,
         val endpoints: List<ProbeEndpoint>)
 
+    @Suppress("TooManyFunctions")
     companion object {
         private const val TAG = "TgWatch"
 
@@ -74,14 +73,13 @@ class MonitorService : Service() {
         const val ACTION_STATE_CHANGED = "ru.tgwatch.action.STATE_CHANGED"
 
         /** Будильник системы: пора проверять, даже если телефон спит. */
-        private const val ACTION_ALARM = "ru.tgwatch.action.ALARM"
+        internal const val ACTION_ALARM = "ru.tgwatch.action.ALARM"
 
         const val CHECK_URL = "https://api.telegram.org/"
 
         private const val NOTIFICATION_ID = 1
         private const val VIBRATION_GAP_MS = AlertRules.GAP_MS
         private const val WAKE_LOCK_TIMEOUT_MS = 60_000L
-        private const val UNMEASURED_RETRY_MS = 1_000L
         private const val INTERRUPTED_RETRY_MS = 10_000L
 
         /** Будильник ставим только на настоящие паузы, а не на мгновенные перепроверки. */
@@ -103,6 +101,10 @@ class MonitorService : Service() {
         internal var regionalRequest: (() -> Boolean)? = null
         fun schedulingDiagnostics(): ScheduleDiagnostics.Snapshot =
             activeService?.scheduleDiagnostics?.snapshot() ?: lastScheduleDiagnostics
+
+        internal fun updateLastScheduleDiagnostics(snapshot: ScheduleDiagnostics.Snapshot) {
+            lastScheduleDiagnostics = snapshot
+        }
 
         /** Cached counters only: this path never opens or waits for the history journal. */
         fun healthSnapshot(): MonitorHealth {
@@ -127,7 +129,7 @@ class MonitorService : Service() {
                             val enabled = TargetPreferences.definition(ctx, TargetId.TELEGRAM).enabled
                             if (admitted && service.acceptsRunningCheck(ctx) && enabled) {
                                 service.offlineBackoff.reset()
-                                service.scheduleCheck(0L)
+                                service.scheduling.scheduleCheck(0L)
                             }
                         }
                     }
@@ -244,8 +246,35 @@ class MonitorService : Service() {
         if (queued) admitted = admission()
         return admitted
     }
-    private val checkSchedule = CheckSchedule(offlineBackoff::reset, ::enqueueCheck)
     private val scheduleDiagnostics = ScheduleDiagnostics()
+
+    @Suppress("TooManyFunctions")
+    private val schedulingHost = object : CheckSchedulingHost {
+        override val destroyed get() = this@MonitorService.destroyed
+        override val stopping get() = this@MonitorService.stopping
+        override val worker get() = this@MonitorService.worker
+        override fun targetMonitoring() = this@MonitorService.targetMonitoring
+        override fun regionalMonitor() = this@MonitorService.regionalMonitor
+        override var telegramDueElapsed
+            get() = this@MonitorService.telegramDueElapsed
+            set(value) { this@MonitorService.telegramDueElapsed = value }
+        override val scheduleDiagnostics get() = this@MonitorService.scheduleDiagnostics
+        override fun isDeviceIdleMode() = pm.isDeviceIdleMode
+        override fun runCheck() = this@MonitorService.runCheck()
+        override fun releaseWakeLock() = this@MonitorService.releaseWakeLock()
+        override fun acceptsRunningCheck() = this@MonitorService.acceptsRunningCheck(this@MonitorService)
+        override val checkStartedMono get() = this@MonitorService.checkStartedMono
+        override fun acquireWakeLockForCheck(force: Boolean) = this@MonitorService.acquireWakeLockForCheck(force)
+        override fun keepAwake() = Prefs.keepAwake(this@MonitorService)
+        override fun armAlarmManager(at: Long) = this@MonitorService.armAlarmManager(at)
+        override fun disarmAlarmManager() = this@MonitorService.disarmAlarmManager()
+        override fun isInteractive() = pm.isInteractive
+        override fun currentState() = state
+    }
+
+    internal val scheduling = CheckSchedulingCoordinator(offlineBackoff::reset, schedulingHost, ALARM_MIN_DELAY_MS)
+    internal val checkRunnable = scheduling.checkRunnable
+
     @Volatile private var stopping = false
     private val ongoing by lazy(LazyThreadSafetyMode.NONE) {
         OngoingNotificationController(this, { nm }, NOTIFICATION_ID, object : OngoingNotificationHost {
@@ -268,15 +297,76 @@ class MonitorService : Service() {
     private val probeExecutor: ExecutorService = NetworkProbe.executor()
     private val extraProbeExecutor: ExecutorService = NetworkProbe.extraExecutor()
     private val extraCoordinator = ExtraProbeCoordinator()
+
+    private val networkTransitionsHandler = NetworkTransitionHandler(object : NetworkTransitionHost {
+        override val publicationLock: Any get() = this@MonitorService
+        override fun invalidateExtras() = extraCoordinator.invalidate()
+        override fun clearDeferredExtra() { deferredExtra = null }
+        override fun onCheckScheduleNetworkChanged(delayMs: Long): Long {
+            scheduling.checkSchedule.networkChanged(delayMs)
+            return scheduling.checkSchedule.revision
+        }
+        override fun onTargetMonitoringNetworkChanged(revision: Long) {
+            targetMonitoring?.networkChanged(revision)
+        }
+        override fun onRegionalChanged() { regionalMonitor?.changed() }
+        override fun refreshEgressCountry(force: Boolean) { EgressCountryUi.refreshActive(this@MonitorService, force) }
+    })
+
+    @Suppress("TooManyFunctions")
+    private val telegramPublication = TelegramPublicationController(this, object : TelegramPublicationHost {
+        override val publicationLock: Any get() = this@MonitorService
+        override fun acceptsRunningCheck() = this@MonitorService.acceptsRunningCheck(this@MonitorService)
+        override fun acceptsExtras(token: ExtraProbeCoordinator.Token) =
+            acceptsRunningCheck(this@MonitorService) &&
+                extraCoordinator.accepts(token, scheduling.checkSchedule.revision, cm.activeNetwork?.networkHandle)
+        override var deferredExtra
+            get() = this@MonitorService.deferredExtra
+            set(value) { this@MonitorService.deferredExtra = value }
+        override fun setLastEndpoints(outcomes: List<ProbeOutcome>) { lastEndpoints = outcomes }
+        override fun currentState() = state
+        override fun publishState(newState: State) { state = newState }
+        override fun persistState(newState: State) {
+            Prefs.saveLastState(this@MonitorService, newState.status, newState.checkedAt, newState.since,
+                newState.latencyMs, newState.reason, newState.lastVibrationAt, newState.diagnostics,
+                newState.expectedIntervalSec)
+        }
+        override fun historySession() = historySession
+        override fun probeNetwork() = probeNetwork
+        override fun scheduleRevision() = scheduling.checkSchedule.revision
+        override val worker get() = this@MonitorService.worker
+        override fun extraCoordinator() = extraCoordinator
+        override fun targetHasInFlight() = targetMonitoring?.hasInFlight == true
+        override fun slowUnmeasured() { slowController?.unmeasured() }
+        override fun slowOnCheck(status: String, latencyMs: Long, mono: Long) {
+            slowController?.onCheck(status, latencyMs, mono)
+        }
+        override fun onTelegramPublished(state: State, outcomes: List<ProbeOutcome>) {
+            targetMonitoring?.onTelegram(state, outcomes)
+        }
+        override fun recordNetworkStats(now: Long, status: String) {
+            NetworkStats.record(this@MonitorService, now, probeNetwork, status)
+        }
+        override fun refreshEgressCountry() { EgressCountryUi.refreshActive(this@MonitorService) }
+        override fun ongoingPost(state: State) { ongoing.post(state) }
+        override fun refreshOngoingStats(now: Long) { ongoing.refreshStats(now) }
+        override fun broadcastState() = this@MonitorService.broadcastState()
+        override fun scheduleCheck(delayMs: Long) = scheduling.scheduleCheck(delayMs)
+        override fun eventNotifications() = eventNotifications
+        override fun lastVibrationMono() = lastVibrationMono
+        override fun setLastVibrationMono(mono: Long) { lastVibrationMono = mono }
+        override fun onMeasuredFollowUp(primary: Probe) { targetMonitoring?.startDue() }
+    }, offlineBackoff)
+
     private val primaryChecks = PrimaryCheckController(this, object : PrimaryCheckHost {
         override val publicationLock: Any get() = this@MonitorService
         override fun acceptsRunningCheck() = this@MonitorService.acceptsRunningCheck(this@MonitorService)
-        override fun currentScheduleRevision() = checkSchedule.revision
+        override fun currentScheduleRevision() = scheduling.checkSchedule.revision
         override fun createProbe() = PrimaryAndroidProbe.create(cm, probeExecutor, extraProbeExecutor,
             extraCoordinator, ::informationalEndpoints)
         override fun onNetworkKind(kind: NetworkKind) { probeNetwork = kind }
-        override fun onMeasured(result: Probe) = publishMeasured(result)
-        override fun onUnmeasured(result: Probe) = publishUnmeasured(result)
+        override fun onMeasured(result: Probe) = telegramPublication.publishMeasured(result)
+        override fun onUnmeasured(result: Probe) = telegramPublication.publishUnmeasured(result)
     })
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -307,69 +397,14 @@ class MonitorService : Service() {
             workerThread.interrupt()
         } else if (checkStartedMono == 0L && ServiceHealth.isOverdue(lastProgressMono, now,
             TargetServiceHealth.expectedIntervalSec(this))) {
-            scheduleCheck(0L)
+            scheduling.scheduleCheck(0L)
         }
     }
+
+    private fun scheduleCheck(delayMs: Long) = scheduling.scheduleCheck(delayMs)
 
     @Volatile
     private var destroyed = false
-
-    private val checkRunnable = Runnable {
-        val targets = targetMonitoring
-        val now = SystemClock.elapsedRealtime()
-        val ready = telegramDueElapsed?.let { it <= now } == true
-        if (targets == null || targets.telegramEnabled && ready) {
-            telegramDueElapsed = null
-            scheduleDiagnostics.arrived(now, pm.isDeviceIdleMode)
-            runCheck()
-        }
-        targets?.startDue()
-        regionalMonitor?.tick()
-        if (targets != null) { releaseWakeLock(); rearmChecks() }
-    }
-
-    private val networkTransitions = NetworkTransitions()
-
-    /** Only identity and validated/captive-portal changes invalidate a running or good result. */
-    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            if (networkTransitions.available(network.networkHandle)) networkChanged(1_500L)
-        }
-        override fun onLost(network: Network) {
-            networkTransitions.lost()
-            networkChanged(500L)
-        }
-        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-            if (networkTransitions.capabilities(network.networkHandle,
-                    networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-                    networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL))) {
-                networkChanged(800L)
-            }
-        }
-    }
-
-    @Synchronized private fun networkChanged(delayMs: Long) {
-        extraCoordinator.invalidate()
-        deferredExtra = null
-        checkSchedule.networkChanged(delayMs)
-        targetMonitoring?.networkChanged(checkSchedule.revision)
-        regionalMonitor?.changed()
-        EgressCountryUi.refreshActive(this, force = true)
-    }
-
-    /** Unlocking after sleep should not show a result from the long screen-off interval. */
-    private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) {
-                checkAlarm.screenOff(SystemClock.elapsedRealtime())
-                return
-            }
-            if (checkStartedMono == 0L &&
-                ProbeRules.refreshOnScreenOn(state.checkedElapsed, SystemClock.elapsedRealtime())) {
-                scheduleCheck(0L)
-            }
-        }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -403,13 +438,13 @@ class MonitorService : Service() {
         healthHandler.postDelayed(healthTick, 15_000L)
         WatchdogReceiver.schedule(this)
         try {
-            cm.registerDefaultNetworkCallback(networkCallback)
+            cm.registerDefaultNetworkCallback(networkTransitionsHandler.networkCallback)
         } catch (e: Exception) {
             Log.w(TAG, "registerDefaultNetworkCallback", e)
         }
         // SCREEN_ON/OFF are protected system broadcasts, so no export flag is needed.
         val screen = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
-        registerReceiver(screenReceiver, screen)
+        registerReceiver(scheduling.screenReceiver, screen)
     }
 
     private fun createTargetMonitoring() = TargetMonitoring(object : TargetMonitorHost {
@@ -424,8 +459,8 @@ class MonitorService : Service() {
             lastProgressMono = SystemClock.elapsedRealtime()
             WatchdogReceiver.schedule(this@MonitorService)
             releaseWakeLock()
-            drainDeferredExtras()
-            rearmChecks()
+            telegramPublication.drainDeferredExtras()
+            scheduling.rearmChecks()
         }
         override fun onPublished(snapshot: TargetSnapshot, report: TargetReport) {
             if (snapshot.id != TargetId.TELEGRAM && report.publishable) {
@@ -436,7 +471,7 @@ class MonitorService : Service() {
                 runCatching { targetAlertController?.onCheck(snapshot) }.onFailure {
                     Log.w(TAG, "target alert: ${it.javaClass.simpleName}")
                 }
-                WebhookNotifier.onPublished(this@MonitorService, TargetWebhookObservation.from(snapshot, report,
+                ObservationPublisher.publish(this@MonitorService, TargetWebhookObservation.from(snapshot, report,
                     targetMonitoring?.repository?.currentNetworkRevision ?: 0L,
                     System.currentTimeMillis(), SystemClock.elapsedRealtime()))
                 ongoing.post(state)
@@ -497,12 +532,12 @@ class MonitorService : Service() {
                 targetMonitoring?.let { targets ->
                     targets.refresh(notify = false)
                     if (action == ACTION_CHECK_NOW) targets.request(targetId)
-                    rearmChecks()
+                    scheduling.rearmChecks()
                 }
             }
         } else if (action == ACTION_ALARM) {
             // The alarm duplicates the pending timer; it must not queue a check after a running one.
-            if (targetMonitoring == null) checkSchedule.wake() else rearmChecks()
+            if (targetMonitoring == null) scheduling.checkSchedule.wake() else scheduling.rearmChecks()
         }
 
     }
@@ -532,56 +567,74 @@ class MonitorService : Service() {
     }
 
     @Synchronized override fun onDestroy() {
-        try {
-        destroyed = true
-        stopping = true
-        NetworkStats.flush(this)
-        slowController?.close()
-        targetAlertController?.close()
-        targetMonitoring?.close()
-        regionalMonitor?.close()
-        if (activeService === this) regionalRequest = null
-        deferredExtra = null
-        extraCoordinator.close()
-        scheduleDiagnostics.canceled()
-        lastScheduleDiagnostics = scheduleDiagnostics.snapshot()
-        lastEndpoints = emptyList()
-        healthHandler.removeCallbacksAndMessages(null)
-        running = false
-        worker.removeCallbacksAndMessages(null)
-        workerThread.quitSafely()
-        workerThread.interrupt()
-        cancelAlarm()
-        probeExecutor.shutdownNow()
-        extraProbeExecutor.shutdownNow()
-        try {
-            cm.unregisterNetworkCallback(networkCallback)
-        } catch (e: Exception) {
-            Log.w(TAG, "unregisterNetworkCallback", e)
+        MonitorTeardownSequencer.teardown(
+            teardownHost,
+            MonitorTeardownHandles(
+                nm,
+                NOTIFICATION_ID,
+                networkTransitionsHandler.networkCallback,
+                scheduling.screenReceiver,
+            ) { super.onDestroy() },
+        )
+    }
+
+    @Suppress("TooManyFunctions")
+    private val teardownHost = object : MonitorTeardownHost {
+        override val context get() = this@MonitorService
+        override fun markDestroyed() { destroyed = true }
+        override fun markStopping() { stopping = true }
+        override fun flushNetworkStats() { NetworkStats.flush(this@MonitorService) }
+        override fun closeSlowController() { slowController?.close() }
+        override fun closeTargetAlertController() { targetAlertController?.close() }
+        override fun closeTargetMonitoring() { targetMonitoring?.close() }
+        override fun closeRegionalMonitor() { regionalMonitor?.close() }
+        override fun clearRegionalRequest() { if (activeService === this@MonitorService) regionalRequest = null }
+        override fun clearDeferredExtra() { deferredExtra = null }
+        override fun closeExtraCoordinator() { extraCoordinator.close() }
+        override fun cancelScheduleDiagnostics() { scheduleDiagnostics.canceled() }
+        override fun snapshotScheduleDiagnostics() = scheduleDiagnostics.snapshot()
+        override fun clearLastEndpoints() { lastEndpoints = emptyList() }
+        override fun removeHealthCallbacks() { healthHandler.removeCallbacksAndMessages(null) }
+        override fun setRunning(value: Boolean) { running = value }
+        override fun clearWorkerCallbacks() { worker.removeCallbacksAndMessages(null) }
+        override fun quitWorkerThread() { workerThread.quitSafely() }
+        override fun interruptWorkerThread() { workerThread.interrupt() }
+        override fun cancelAlarms() { scheduling.cancelAlarm() }
+        override fun shutdownProbeExecutors() = listOf(probeExecutor, extraProbeExecutor)
+        override fun connectivityManager() = cm
+        override fun unregisterNetworkCallback(callback: ConnectivityManager.NetworkCallback) {
+            @Suppress("TooGenericExceptionCaught")
+            try {
+                cm.unregisterNetworkCallback(callback)
+            } catch (e: Exception) {
+                Log.w(TAG, "unregisterNetworkCallback", e)
+            }
         }
-        try {
-            unregisterReceiver(screenReceiver)
-        } catch (e: Exception) {
-            Log.w(TAG, "unregisterReceiver", e)
+        override fun unregisterScreenReceiver(receiver: BroadcastReceiver) {
+            @Suppress("TooGenericExceptionCaught")
+            try {
+                unregisterReceiver(receiver)
+            } catch (e: Exception) {
+                Log.w(TAG, "unregisterReceiver", e)
+            }
         }
-        releaseWakeLock()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        nm.cancel(NOTIFICATION_ID)
-        HistorySessions.queue(this).close(historySession, System.currentTimeMillis())
-        if (!Prefs.isEnabled(this)) {
-            if (loopStarted) Prefs.clearLastState(this)
-            WatchdogReceiver.cancel(this)
-        } else {
-            // Процесс умирает, а мониторинг всё ещё нужен — watchdog поднимет службу.
-            WatchdogReceiver.schedule(this)
+        override fun releaseWakeLock() = this@MonitorService.releaseWakeLock()
+        override fun stopForeground() { stopForeground(STOP_FOREGROUND_REMOVE) }
+        override fun cancelOngoingNotification(notificationManager: NotificationManager, id: Int) {
+            notificationManager.cancel(id)
         }
-        state = State()
-        broadcastState()
-        super.onDestroy()
-        } finally {
-            if (activeService === this) activeService = null
-            stopped.countDown()
+        override fun closeHistorySession(at: Long) {
+            HistorySessions.queue(this@MonitorService).close(historySession, at)
         }
+        override fun shouldClearPersistedState() = !Prefs.isEnabled(this@MonitorService)
+        override fun clearPersistedStateIfNeeded() {
+            if (loopStarted) Prefs.clearLastState(this@MonitorService)
+        }
+        override fun resetPublishedState() { state = State() }
+        override fun broadcastState() = this@MonitorService.broadcastState()
+        override val stopped get() = this@MonitorService.stopped
+        override fun wasActiveService() = activeService === this@MonitorService
+        override fun clearActiveService() { activeService = null }
     }
 
     private fun seedVibrationCooldown() {
@@ -595,45 +648,6 @@ class MonitorService : Service() {
 
     // ---------------------------------------------------------------- проверка
 
-    private fun scheduleCheck(delayMs: Long) {
-        checkSchedule.request(delayMs)
-    }
-
-    private fun enqueueCheck(delayMs: Long) {
-        if (destroyed || stopping) return
-        val now = SystemClock.elapsedRealtime()
-        telegramDueElapsed = now + delayMs
-        if (delayMs >= ALARM_MIN_DELAY_MS) scheduleDiagnostics.scheduled(now, delayMs)
-        else scheduleDiagnostics.canceled()
-        if (targetMonitoring != null) { rearmChecks(); return }
-        worker.removeCallbacks(checkRunnable)
-        worker.postDelayed(checkRunnable, delayMs)
-        // Обычный таймер замирает, когда телефон засыпает с выключенным экраном.
-        // Поэтому дублируем его системным будильником, который будит процессор.
-        // Короткие перепроверки будильник не трогают: если телефон уснёт раньше,
-        // уже поставленный будильник всё равно разбудит его к следующей проверке.
-        if (delayMs >= ALARM_MIN_DELAY_MS) scheduleAlarm(delayMs)
-    }
-
-    private fun rearmChecks() {
-        if (destroyed || stopping) return
-        val targets = targetMonitoring ?: return
-        val primary = telegramDueElapsed.takeIf { targets.telegramEnabled }
-        val delay = nextMonitoringDelay(primary, targets, regionalMonitor)
-        worker.removeCallbacks(checkRunnable)
-        if (delay == null) cancelAlarm() else {
-            worker.postDelayed(checkRunnable, delay)
-            if (delay >= ALARM_MIN_DELAY_MS) scheduleAlarm(delay)
-        }
-    }
-
-    private fun drainDeferredExtras() {
-        if (targetMonitoring?.hasInFlight == true) return
-        val pending = deferredExtra ?: return
-        deferredExtra = null
-        startExtras(pending)
-    }
-
     private fun servicePending(requestCode: Int, action: String): PendingIntent {
         val intent = Intent(this, MonitorService::class.java).setAction(action)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -644,32 +658,20 @@ class MonitorService : Service() {
         }
     }
 
-    private fun alarmIntent(): PendingIntent = servicePending(3, ACTION_ALARM)
-
-    private val checkAlarm = CheckAlarm(::armAlarm, ::disarmAlarm, { pm.isInteractive })
-
-    private fun scheduleAlarm(delayMs: Long) {
-        if (Prefs.keepAwake(this)) checkAlarm.schedule(SystemClock.elapsedRealtime(), delayMs)
-        else cancelAlarm()
-    }
-
-    private fun armAlarm(at: Long) {
+    private fun armAlarmManager(at: Long) {
+        val intent = servicePending(3, ACTION_ALARM)
         try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
-                am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, alarmIntent())
-            } else {
-                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, alarmIntent())
+            ElapsedAlarmScheduler.scheduleAllowWhileIdle(am, at, intent) { exact ->
+                scheduleDiagnostics.recordAlarmSchedule(exact)
             }
         } catch (e: Exception) {
             Log.w(TAG, "alarm", e)
         }
     }
 
-    private fun cancelAlarm() = checkAlarm.cancel()
-
-    private fun disarmAlarm() {
+    private fun disarmAlarmManager() {
         try {
-            am.cancel(alarmIntent())
+            am.cancel(servicePending(3, ACTION_ALARM))
         } catch (e: Exception) {
             Log.w(TAG, "cancel alarm", e)
         }
@@ -682,7 +684,7 @@ class MonitorService : Service() {
         deferredExtra = null
         extraCoordinator.invalidate()
         checkStartedMono = SystemClock.elapsedRealtime()
-        val revision = checkSchedule.begin()
+        val revision = scheduling.checkSchedule.begin()
         primaryChecks.beginCheck()
         var retryDelayMs: Long? = null
         acquireWakeLockForCheck()
@@ -718,7 +720,7 @@ class MonitorService : Service() {
             releaseWakeLock()
         }
         if (acceptsRunningCheck(this)) {
-            checkSchedule.afterCheck(revision, retryDelayMs ?: state.expectedIntervalSec * 1000L)
+            scheduling.checkSchedule.afterCheck(revision, retryDelayMs ?: state.expectedIntervalSec * 1000L)
             // Re-arming replaces the pending watchdog: it wakes the phone only when checks stop landing.
             WatchdogReceiver.schedule(this, ServiceHealth.watchdogDelayMs(state.expectedIntervalSec))
         }
@@ -735,128 +737,12 @@ class MonitorService : Service() {
     private fun publishCheckedResult(result: Probe, revision: Long) =
         primaryChecks.publishCheckedResult(result, revision)
 
-    private fun publishMeasured(result: Probe) {
-        handleResult(result)
-        targetMonitoring?.startDue()
-        startExtras(result)
-    }
-
-    private fun publishUnmeasured(result: Probe) {
-        // Admission failure is monitor health, not a new observation about Telegram.
-        slowController?.unmeasured()
-        lastEndpoints = result.outcomes.toList()
-        val generation = TargetPersistence.active?.generationId
-        val at = System.currentTimeMillis()
-        HistorySessions.queue(this).submit(historySession) {
-            DcLatencyRecorder.record(this, result.outcomes, at, generation)
-        }
-        checkSchedule.request(UNMEASURED_RETRY_MS)
-    }
-
-    @Synchronized private fun startExtras(primary: Probe) {
-        val extra = primary.extraCheck ?: return
-        if (extra.endpoints.isEmpty() || Thread.currentThread().isInterrupted || !acceptsExtras(extra.token)) return
-        if (targetMonitoring?.hasInFlight == true) deferredExtra = primary
-        else extraCoordinator.submit(extra.token, { extra.probe.checkExtras(extra.endpoints) }) { outcomes ->
-            worker.post { publishExtras(primary, extra.token, outcomes) }
-        }
-    }
-
-    private fun acceptsExtras(token: ExtraProbeCoordinator.Token): Boolean = acceptsRunningCheck(this) &&
-        extraCoordinator.accepts(token, checkSchedule.revision, cm.activeNetwork?.networkHandle)
-
-    /** Diagnostic delivery deliberately does not enter handleResult or any persistence/alert/scheduling path. */
-    @Synchronized private fun publishExtras(primary: Probe, token: ExtraProbeCoordinator.Token,
-        outcomes: List<ProbeOutcome>) {
-        if (!acceptsExtras(token)) return
-        val details = primary.diagnostics + this.renderString(R.string.copy_monitor_service_other_services_do_not) +
-            outcomes.joinToString("\n") { AndroidText.resolve(this, PrimaryAndroidProbe.outcomeLine(it)) }
-        lastEndpoints = primary.outcomes + outcomes
-        state = state.copy(diagnostics = details)
-        broadcastState()
-    }
-
-    @Synchronized private fun handleResult(p: Probe) {
-        if (!acceptsRunningCheck(this)) return
-        lastEndpoints = p.outcomes.toList()
-        val now = System.currentTimeMillis()
-        val prev = state
-        val changed = prev.status != p.status
-        var lastVibration = prev.lastVibrationAt
-
-        val partialAlert = Prefs.vibratePartial(this)
-        val mono = SystemClock.elapsedRealtime()
-        val alertsAllowed = Prefs.alertsAllowed(this, now)
-        val vibrate = AlertRules.shouldAlarm(p.status.name, Prefs.vibrateEnabled(this), Prefs.vibrateOffline(this),
-            partialAlert, alertsAllowed, mono, lastVibrationMono)
-        val sound = AlertRules.shouldAlarm(p.status.name,
-            Prefs.notifyFor(this, "TG_DOWN") && Prefs.soundFor(this, "TG_DOWN"), false,
-            Prefs.notifyFor(this, "PARTIAL") && Prefs.soundFor(this, "PARTIAL"),
-            alertsAllowed, mono, lastVibrationMono)
-        if (vibrate || sound) {
-            lastVibrationMono = mono
-            lastVibration = now
-            try {
-                if (vibrate) Vibe.alarm(this)
-            } catch (e: Exception) {
-                Log.w(TAG, "vibrate", e)
-            }
-        }
-
-        val newState = State(
-            status = p.status,
-            checkedAt = now,
-            checkedElapsed = SystemClock.elapsedRealtime(),
-            since = if (changed) now else prev.since,
-            latencyMs = p.latencyMs,
-            reason = p.reason,
-            lastVibrationAt = lastVibration,
-            diagnostics = p.diagnostics,
-            expectedIntervalSec = offlineBackoff.next(p.status.name,
-                Prefs.effectiveIntervalSec(this, p.status == Status.TG_DOWN || p.status == Status.NO_NETWORK,
-                    !pm.isInteractive)),
-        )
-        state = newState
-        Prefs.saveLastState(
-            this, newState.status, newState.checkedAt, newState.since,
-            newState.latencyMs, newState.reason, newState.lastVibrationAt, newState.diagnostics,
-                newState.expectedIntervalSec,
-        )
-
-        MonitorHistory.publish(this, historySession,
-            HistoryPublication(newState, changed, partialAlert || Prefs.notifyFor(this, "PARTIAL"),
-                p.outcomes, TargetPersistence.active?.generationId), { recovery ->
-                synchronized(this) {
-                    if (acceptsRunningCheck(this) && state === newState &&
-                        !MaintenanceWindows.isActive(this, TargetId.TELEGRAM, now)) {
-                        if (Prefs.notifyFor(this, "RECOVERY")) eventNotifications.recovered(recovery,
-                            Prefs.soundFor(this, "RECOVERY"), Prefs.alertsAllowed(this))
-                        if (Prefs.vibrateOnRecovery(this) && Prefs.alertsAllowed(this)) Vibe.recovery(this)
-                    }
-                }
-            }, { ongoing.refreshStats(now) })
-
-        try {
-            val maintenance = MaintenanceWindows.isActive(this, TargetId.TELEGRAM, now)
-            if (p.status !in setOf(Status.TG_DOWN, Status.PARTIAL)) eventNotifications.clearOutage()
-            if (changed && p.status != Status.OK) eventNotifications.clearRecovery()
-            if (!maintenance) publishEventAlerts(p, changed, sound, alertsAllowed)
-            if (p.status == Status.TG_DOWN && !Prefs.notifyFor(this, "TG_DOWN")) eventNotifications.clearOutage()
-            if (p.status == Status.PARTIAL && !Prefs.notifyFor(this, "PARTIAL")) eventNotifications.clearOutage()
-            slowController?.onCheck(p.status.name, p.latencyMs, mono)
-        } catch (e: Exception) { Log.w(TAG, "event alert", e) }
-
-        targetMonitoring?.onTelegram(newState, p.outcomes)
-        NetworkStats.record(this, now, probeNetwork, newState.status.name)
-        EgressCountryUi.refreshActive(this)
-        ongoing.post(newState)
-        broadcastState()
-        // Opt-in, credential-protected and asynchronous; never blocks or alters the published state.
-        WebhookNotifier.onPublished(this, WebhookObservation("telegram", newState.status.name,
-            newState.checkedAt, newState.latencyMs.takeIf { it >= 0L }, probeNetwork, checkSchedule.revision,
-            measured = newState.status != Status.UNKNOWN, stale = newState.isStale(now),
-            expectedIntervalSec = newState.expectedIntervalSec))
-    }
+    /** Reflection seam for ExtraPublicationIntegrationTest after the publication controller split. */
+    private fun publishExtras(
+        primary: Probe,
+        token: ExtraProbeCoordinator.Token,
+        outcomes: List<ProbeOutcome>,
+    ) = telegramPublication.publishExtras(primary, token, outcomes)
 
     private fun broadcastState() {
         StatusWidget.updateAll(this)
@@ -865,14 +751,6 @@ class MonitorService : Service() {
         } catch (e: Exception) {
             Log.w(TAG, "broadcastState", e)
         }
-    }
-
-    private fun publishEventAlerts(p: Probe, changed: Boolean, sound: Boolean, alertsAllowed: Boolean) {
-        val fire = changed || sound
-        if (fire && p.status == Status.TG_DOWN && Prefs.notifyFor(this, "TG_DOWN"))
-            eventNotifications.outage(p.reason, sound, alertsAllowed)
-        if (fire && p.status == Status.PARTIAL && Prefs.notifyFor(this, "PARTIAL"))
-            eventNotifications.partial(p.reason, sound, alertsAllowed)
     }
 
     // ------------------------------------------------------------ уведомление

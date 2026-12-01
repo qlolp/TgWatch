@@ -70,9 +70,32 @@ extension ServiceDefinition {
         }
         loadSideSettings()
         applyMaintenance()
-        _ = MonitorNotifications.shared
-        CompanionBridge.shared.register(catalog: self)
+        let fixture = ProcessInfo.processInfo.arguments.contains("--fixture")
+        // Skip notification center, WatchConnectivity, and BG registration under UITest fixtures.
+        if !fixture {
+            _ = MonitorNotifications.shared
+            CompanionBridge.shared.register(catalog: self)
+            Task { @MainActor in CompanionBridge.shared.publish(catalog: self) }
+            BackgroundRefreshCoordinator.shared.register(catalog: self)
+        }
+    }
+
+    func importHistories(_ grouped: [String: [HistoryEntry]]) async {
+        for (id, entries) in grouped {
+            guard let monitor = monitors.first(where: { $0.definition.id == id }) else { continue }
+            try? await monitor.replaceHistory(entries)
+        }
         CompanionBridge.shared.publish(catalog: self)
+    }
+
+    func runBackgroundChecks() async {
+        for monitor in monitors where monitor.session.monitoring {
+            await monitor.session.runBackgroundCheck()
+        }
+    }
+
+    func cancelBackgroundChecks() {
+        for monitor in monitors { monitor.session.cancel() }
     }
 
     func setActive(_ value: Bool) {
