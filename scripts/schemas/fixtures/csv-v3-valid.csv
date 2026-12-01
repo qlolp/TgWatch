@@ -1,0 +1,4 @@
+from_utc,until_utc,status,duration_ms,latency_ms,clock_epoch,in_current_statistics,target_id,endpoint_revision
+2026-12-01T10:00:00.000Z,2026-12-01T10:00:30.000Z,OK,30000,120,1,true,telegram,1
+2026-12-01T10:00:30.000Z,2026-12-01T10:01:00.000Z,DOWN,30000,,1,true,telegram,1
+2026-12-01T10:01:00.000Z,2026-12-01T10:02:00.000Z,UNKNOWN,60000,-1,1,true,telegram,1

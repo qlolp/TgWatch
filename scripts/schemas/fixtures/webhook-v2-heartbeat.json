@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "service_id": "telegram",
+  "event": "heartbeat",
+  "status": "OK",
+  "previous_status": null,
+  "checked_at_ms": 1733040000000,
+  "latency_ms": 42,
+  "network": "WIFI",
+  "sent_at_ms": 1733040300000,
+  "monitoring": true,
+  "is_stale": false
+}

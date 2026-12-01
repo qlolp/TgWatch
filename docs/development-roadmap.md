@@ -67,7 +67,7 @@ review каталога F-Droid. [Exact-tag проверка1.25.1](https://gith
 
 | Этап | Отслеживание и граница готовности |
 | --- | --- |
-| Декомпозиция `MonitorService` | [#79](https://github.com/qlolp/TgWatch/issues/79): Telegram check/publication и ongoing notification извлечены в отдельные контроллеры; review foreground lifecycle остаётся. |
+| Декомпозиция `MonitorService` | [#79](https://github.com/qlolp/TgWatch/issues/79): проверка Telegram, ongoing notification, расписание/будильник (`CheckSchedulingCoordinator`), сеть (`NetworkTransitionHandler`), публикация (`TelegramPublicationController`) и teardown (`MonitorTeardownSequencer`) вынесены; review foreground lifecycle остаётся. |
 | Реальные Android/OEM и батарея | [#75](https://github.com/qlolp/TgWatch/issues/75): заполнить матрицу Pixel, Samsung и Xiaomi/HyperOS, измерить p50/p95 задержки и суточный расход. Эмулятор и локальная сборка не закрывают этот пункт. |
 | F-Droid | [#73](https://github.com/qlolp/TgWatch/issues/73): историческая независимая exact-tag сборка относится только к 1.24.1. Recipe build, byte/payload comparisons, maintainer review и upstream submission остаются; принятие каталогом не заявляется. |
 | macOS-дистрибутив | [#76](https://github.com/qlolp/TgWatch/issues/76): bundled Python и signing/notarization pipeline подготовлены; реальная Developer ID подпись, Apple notarization, stapling и Gatekeeper-проверка требуют credentials и остаются внешними. |
