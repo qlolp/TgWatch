@@ -79,6 +79,10 @@
             android:name=".IncidentCenterActivity"
             android:label="@string/incident_center_title"
             android:exported="false" />
+        <activity
+            android:name=".FavoritesOverviewActivity"
+            android:label="@string/favorites_overview_title"
+            android:exported="false" />
         <receiver
             android:name=".AutomationReceiver"
             android:directBootAware="false"

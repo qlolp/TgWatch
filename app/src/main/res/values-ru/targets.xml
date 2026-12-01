@@ -13,6 +13,11 @@
     <string name="target_overview_off">Мониторинг выключен</string>
     <string name="target_overview_stale">Последнее измерение устарело</string>
     <string name="target_overview_no_checks">Проверок ещё не было</string>
+    <string name="favorites_overview_title">Избранные цели</string>
+    <string name="favorites_overview_hint">Нажмите, чтобы закрепить или убрать. Избранные идут первыми в обзоре; хранятся только публичные имена.</string>
+    <string name="favorites_overview_open_full">Назад</string>
+    <string name="favorites_marked">Добавлено в избранное</string>
+    <string name="favorites_cleared">Убрано из избранного</string>
     <string name="target_add">Добавить свой HTTPS</string>
     <string name="target_add_full">Все %1$d мест для своих HTTPS заняты</string>
     <string name="target_remove">Удалить эту цель</string>

@@ -16,6 +16,11 @@
     <string name="target_overview_off">Monitoring is off</string>
     <string name="target_overview_stale">Last measurement is stale</string>
     <string name="target_overview_no_checks">No checks recorded yet</string>
+    <string name="favorites_overview_title">Favorite targets</string>
+    <string name="favorites_overview_hint">Tap to pin or unpin. Favorites sort first in the overview; only public names are stored.</string>
+    <string name="favorites_overview_open_full">Back</string>
+    <string name="favorites_marked">Pinned to favorites</string>
+    <string name="favorites_cleared">Removed from favorites</string>
     <string name="target_add">Add custom HTTPS target</string>
     <string name="target_add_full">All %1$d custom HTTPS targets are in use</string>
     <string name="target_remove">Remove this target</string>

@@ -15,6 +15,9 @@
         android:text="@string/history_loading" />
     <Button android:id="@+id/incidentCenterPeriod" style="@style/ButtonText"
         android:text="@string/period_day" />
+    <Spinner android:id="@+id/incidentCenterFilter" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:contentDescription="@string/incident_filter_title" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <ListView android:id="@+id/incidentCenterList" android:layout_width="match_parent"
             android:layout_height="match_parent" android:divider="@android:color/transparent"
@@ -22,6 +25,8 @@
         <TextView android:id="@+id/incidentCenterEmpty" style="@style/Body"
             android:text="@string/history_loading" android:accessibilityLiveRegion="polite" />
     </FrameLayout>
+    <Button android:id="@+id/incidentCenterShare" style="@style/ButtonText"
+        android:text="@string/incident_center_share" />
     <Button android:id="@+id/incidentCenterCompare" style="@style/ButtonText"
         android:text="@string/regional_compare_title" />
     <Button android:id="@+id/incidentCenterDone" style="@style/ButtonText"

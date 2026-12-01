@@ -184,7 +184,7 @@ internal class TelegramPublicationController(
         host.refreshEgressCountry()
         host.ongoingPost(newState)
         host.broadcastState()
-        WebhookNotifier.onPublished(context, WebhookObservation("telegram", newState.status.name,
+        ObservationPublisher.publish(context, WebhookObservation("telegram", newState.status.name,
             newState.checkedAt, newState.latencyMs.takeIf { it >= 0L }, host.probeNetwork(), host.scheduleRevision(),
             measured = newState.status != MonitorService.Status.UNKNOWN, stale = newState.isStale(now),
             expectedIntervalSec = newState.expectedIntervalSec))

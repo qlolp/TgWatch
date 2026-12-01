@@ -15,4 +15,15 @@
     <string name="group_incident_alerts_hint">По умолчанию выключено. Если несколько целей откажут в течение двух минут, отдельные карточки заменяются одной сводной. Истории, webhook и MQTT остаются раздельными.</string>
     <string name="incident_alert_group_title">Несколько целей требуют внимания</string>
     <string name="incident_alert_group_text">Целей: %1$d — %2$s\nОткройте центр инцидентов для просмотра ленты. Общая причина этим не доказывается.</string>
+    <string name="incident_filter_title">Фильтр по цели</string>
+    <string name="incident_filter_all">Все цели и региональные события</string>
+    <string name="incident_center_share">Поделиться лентой</string>
+    <string name="incident_center_share_empty">В этом виде нечего отправить</string>
+    <string name="incident_share_disclaimer">Наблюдаемые события (совпадение по времени не означает общую причину):</string>
+    <string name="incident_share_cluster">Около %1$s · событий: %2$d</string>
+    <string name="incident_share_unknown_target">цель</string>
+    <string name="incident_share_outage">• инцидент %1$s · %2$s</string>
+    <string name="incident_share_network">• изменился контекст сети · %1$s</string>
+    <string name="incident_share_country">• изменилась страна выхода · %1$s</string>
+    <string name="incident_share_geo">• наблюдалось региональное ограничение · %1$s</string>
 </resources>

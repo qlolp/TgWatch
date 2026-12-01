@@ -2,6 +2,11 @@
 <resources>
     <string name="webhook_targets_current">Цели: %1$d из %2$d</string>
     <string name="webhook_targets_title">Отправлять события и heartbeat этих целей</string>
+    <string name="webhook_targets_help">Выберите, какие цели получает этот адрес. Telegram, Matrix, WhatsApp и пользовательские HTTPS независимы; невыбранные цели не попадают в доставку.</string>
+    <string name="webhook_targets_preset_all">Все видимые</string>
+    <string name="webhook_targets_preset_builtin">Telegram · Matrix · WhatsApp</string>
+    <string name="webhook_targets_preset_telegram">Только Telegram</string>
+    <string name="webhook_targets_preset_custom">Пользовательский HTTPS</string>
     <string name="webhook_receiver_current">Получатель %1$d из %2$d</string>
     <string name="webhook_receiver_title">Получатель вебхука</string>
     <string name="webhook_receiver_label">Получатель %1$d</string>

@@ -15,4 +15,15 @@
     <string name="group_incident_alerts_hint">Off by default. When several targets fail within two minutes, individual outage cards are replaced by one summary. Histories, webhooks and MQTT remain separate.</string>
     <string name="incident_alert_group_title">Several targets need attention</string>
     <string name="incident_alert_group_text">%1$d targets: %2$s\nOpen the incident center for the timeline. This does not establish a common cause.</string>
+    <string name="incident_filter_title">Filter timeline by target</string>
+    <string name="incident_filter_all">All targets and regional events</string>
+    <string name="incident_center_share">Share timeline</string>
+    <string name="incident_center_share_empty">Nothing to share in this view</string>
+    <string name="incident_share_disclaimer">Observed events (coincidence in time is not a common cause):</string>
+    <string name="incident_share_cluster">Around %1$s · %2$d events</string>
+    <string name="incident_share_unknown_target">target</string>
+    <string name="incident_share_outage">• %1$s incident · %2$s</string>
+    <string name="incident_share_network">• Network context changed · %1$s</string>
+    <string name="incident_share_country">• Exit country changed · %1$s</string>
+    <string name="incident_share_geo">• Regional restriction observed · %1$s</string>
 </resources>

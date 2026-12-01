@@ -9,9 +9,11 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ListView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.ArrayBlockingQueue
@@ -41,8 +43,11 @@ class IncidentCenterActivity : Activity() {
     private lateinit var empty: TextView
     private lateinit var coverage: TextView
     private lateinit var period: Button
+    private lateinit var filter: Spinner
     private var requested: IncidentCenterKey? = null
     private var days = 1
+    private var filterTarget: TargetId? = null
+    private var latest: IncidentCenterDisplay? = null
     private var resumed = false
     private val ticker = object : Runnable {
         override fun run() { refresh(); ui.postDelayed(this, TICK_MS) }
@@ -64,6 +69,8 @@ class IncidentCenterActivity : Activity() {
             emptyView = empty
         }
         period = findViewById(R.id.incidentCenterPeriod)
+        filter = findViewById(R.id.incidentCenterFilter)
+        bindFilter()
         updatePeriod()
         period.setOnClickListener {
             days = if (days == DAY) WEEK else DAY
@@ -77,6 +84,7 @@ class IncidentCenterActivity : Activity() {
         findViewById<Button>(R.id.incidentCenterCompare).setOnClickListener {
             startActivity(Intent(this, RegionalComparisonActivity::class.java))
         }
+        findViewById<Button>(R.id.incidentCenterShare).setOnClickListener { shareTimeline() }
         findViewById<Button>(R.id.incidentCenterDone).setOnClickListener { finish() }
     }
 
@@ -104,8 +112,41 @@ class IncidentCenterActivity : Activity() {
 
     private fun refresh() {
         if (!resumed || BackupManager.hasPending()) return
-        val key = IncidentCenterLoader.key(this, days, System.currentTimeMillis())
+        val key = IncidentCenterLoader.key(this, days, System.currentTimeMillis(), filterTarget)
         if (requested != key) { requested = key; loader.request(key) }
+    }
+
+    private fun bindFilter() {
+        val options = buildList {
+            add(null)
+            addAll(TargetId.entries.filter { TargetPreferences.definition(this@IncidentCenterActivity, it).enabled })
+        }
+        filter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            options.map { it?.let { id -> TargetNames.label(this, id) } ?: getString(R.string.incident_filter_all) })
+        filter.setSelection(options.indexOf(filterTarget).coerceAtLeast(0))
+        filter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                val next = options[position]
+                if (next != filterTarget) {
+                    filterTarget = next
+                    requested = null
+                    adapter.clear()
+                    refresh()
+                }
+            }
+        }
+    }
+
+    private fun shareTimeline() {
+        val events = latest?.events.orEmpty()
+        if (events.isEmpty()) {
+            Toast.makeText(this, R.string.incident_center_share_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val text = IncidentCorrelation.shareText(this, events)
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(share, getString(R.string.incident_center_share)))
     }
 
     private fun show(key: IncidentCenterKey, result: Result<IncidentCenterDisplay>) {
@@ -120,6 +161,7 @@ class IncidentCenterActivity : Activity() {
             }
         val fresh = display != null && display.at / MINUTE_MS == System.currentTimeMillis() / MINUTE_MS
         if (current && fresh && !BackupManager.hasPending()) {
+            latest = display
             adapter.clear()
             adapter.addAll(display.cards)
             coverage.text = display.coverage.ifEmpty { getString(R.string.coverage_no_data) }
