@@ -70,11 +70,11 @@ extension ServiceDefinition {
         }
         loadSideSettings()
         applyMaintenance()
-        _ = MonitorNotifications.shared
         let fixture = ProcessInfo.processInfo.arguments.contains("--fixture")
-        CompanionBridge.shared.register(catalog: self)
-        // Defer Watch/widget fan-out so XCTest launch reaches idle; skip entirely under --fixture.
+        // Skip notification center, WatchConnectivity, and BG registration under UITest fixtures.
         if !fixture {
+            _ = MonitorNotifications.shared
+            CompanionBridge.shared.register(catalog: self)
             Task { @MainActor in CompanionBridge.shared.publish(catalog: self) }
             BackgroundRefreshCoordinator.shared.register(catalog: self)
         }

@@ -1,9 +1,19 @@
 import XCTest
 final class MonitorFlowTests: XCTestCase {
-    func testManualCheckHistoryAndDeleteConfirmation() {
+    private func launchFixture(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--fixture", "ok", "-AppleLanguages", "(en)"]
+        app.launchArguments = arguments
+        // One retry covers Xcode/LLDB “Timed out while launching” flakes on cold simulators.
         app.launch()
+        if !app.wait(for: .runningForeground, timeout: 5) {
+            app.terminate()
+            app.launch()
+        }
+        return app
+    }
+
+    func testManualCheckHistoryAndDeleteConfirmation() {
+        let app = launchFixture(["--fixture", "ok", "-AppleLanguages", "(en)"])
         XCTAssertTrue(app.staticTexts["foregroundExplanation"].exists)
         app.buttons["checkNow"].tap()
         XCTAssertTrue(app.staticTexts["status"].waitForExistence(timeout: 3))
@@ -25,14 +35,15 @@ final class MonitorFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["historyEmpty"].waitForExistence(timeout: 5))
     }
     func testCancelDoesNotProduceHealthyStatus() {
-        let app = XCUIApplication(); app.launchArguments = ["--fixture", "slow"]
-        app.launch(); app.buttons["checkNow"].tap(); app.buttons["cancelCheck"].tap()
+        let app = launchFixture(["--fixture", "slow"])
+        app.buttons["checkNow"].tap(); app.buttons["cancelCheck"].tap()
         XCTAssertFalse(app.staticTexts["status"].label.contains("Available"))
     }
     func testLargestTextKeepsHistoryAndCheckReachable() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--fixture", "ok", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
+        let app = launchFixture([
+            "--fixture", "ok",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ])
         XCTAssertTrue(app.buttons["history"].isHittable)
         for _ in 0..<5 {
             if app.buttons["checkNow"].isHittable { break }
@@ -43,9 +54,7 @@ final class MonitorFlowTests: XCTestCase {
         screenshot.name = "Largest Dynamic Type"; screenshot.lifetime = .keepAlways; add(screenshot)
     }
     func testStatisticsAndFrequencyProfile() {
-        let app = XCUIApplication()
-        app.launchArguments = ["--fixture", "ok", "-AppleLanguages", "(en)"]
-        app.launch()
+        let app = launchFixture(["--fixture", "ok", "-AppleLanguages", "(en)"])
         app.buttons["checkFrequency"].tap()
         app.buttons["Frequent · 15 s"].tap()
         app.buttons["checkNow"].tap()
@@ -67,8 +76,8 @@ final class MonitorFlowTests: XCTestCase {
     }
 
     func testRussianOfflineFixture() {
-        let app = XCUIApplication(); app.launchArguments = ["--fixture", "offline", "-AppleLanguages", "(ru)"]
-        app.launch(); app.buttons["checkNow"].tap()
+        let app = launchFixture(["--fixture", "offline", "-AppleLanguages", "(ru)"])
+        app.buttons["checkNow"].tap()
         XCTAssertTrue(app.staticTexts["status"].waitForExistence(timeout: 3))
         let predicate = NSPredicate(format: "label CONTAINS %@", "Нет подключения")
         expectation(for: predicate, evaluatedWith: app.staticTexts["status"])

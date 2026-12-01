@@ -25,6 +25,9 @@ mkdir -p "$result_directory"
 xcodebuild -version | tee "$result_directory/toolchain.txt"
 xcodebuild -showsdks >> "$result_directory/toolchain.txt"
 git -C "$repo_root" rev-parse HEAD >> "$result_directory/toolchain.txt"
+# Boot the destination before xcodebuild so UITest launch is not racing cold sim bring-up.
+xcrun simctl boot "$simulator_id" >/dev/null 2>&1 || true
+xcrun simctl bootstatus "$simulator_id" -b
 swift test --package-path "$repo_root/ios/TgWatchCore" 2>&1 | tee "$result_directory/core-tests.log"
 xcodebuild test -project "$repo_root/ios/TgWatchIOS.xcodeproj" -scheme TgWatchIOS \
   -destination "id=$simulator_id" -parallel-testing-enabled NO \
