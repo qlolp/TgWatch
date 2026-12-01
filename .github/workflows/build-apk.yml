@@ -132,11 +132,33 @@ jobs:
       - name: Dedicated task refuses to run without the TLS fixture
         run: |
           mkdir -p build/mqtt-tls
-          if env -u TGWATCH_MQTT_FIXTURE bash ./gradlew :app:mqttTlsIntegrationTest --no-daemon > build/mqtt-tls/no-fixture.log 2>&1; then
-            echo 'MQTT integration unexpectedly passed without a fixture' >&2
-            exit 1
-          fi
-          grep -F 'Run scripts/test-mqtt-tls.sh to create the real TLS broker fixture' build/mqtt-tls/no-fixture.log
+          # Cold plugin resolution can flake on Maven; warm once with retries before the gate.
+          for attempt in 1 2 3; do
+            if bash ./gradlew help --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo 'Gradle plugin warm-up failed after retries' >&2
+              exit 1
+            fi
+            sleep $((attempt * 5))
+          done
+          expected='Run scripts/test-mqtt-tls.sh to create the real TLS broker fixture'
+          for attempt in 1 2 3; do
+            if env -u TGWATCH_MQTT_FIXTURE bash ./gradlew :app:mqttTlsIntegrationTest --no-daemon > build/mqtt-tls/no-fixture.log 2>&1; then
+              echo 'MQTT integration unexpectedly passed without a fixture' >&2
+              exit 1
+            fi
+            if grep -Fq "$expected" build/mqtt-tls/no-fixture.log; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo 'Fixture gate did not emit the expected refusal after retries' >&2
+              cat build/mqtt-tls/no-fixture.log >&2
+              exit 1
+            fi
+            sleep $((attempt * 5))
+          done
       - name: Real authenticated TLS broker and independent subscriber
         run: bash scripts/test-mqtt-tls.sh
       - name: Actual broker evidence and JUnit reports
