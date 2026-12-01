@@ -20,4 +20,25 @@ struct IncidentCenterTests {
         #expect(events.contains { $0.kind == .outage })
         #expect(events.contains { $0.kind == .network })
     }
+
+    @Test func ongoingFlagTracksOpenOutagesOnly() {
+        let recovered = [
+            HistoryEntry(epoch: 1, observedAt: start.addingTimeInterval(100), status: .down),
+            HistoryEntry(epoch: 1, observedAt: start.addingTimeInterval(160), status: .ok)
+        ]
+        let open = [
+            HistoryEntry(epoch: 1, observedAt: start.addingTimeInterval(200), status: .down)
+        ]
+        let events = IncidentCenter.build(
+            sources: [
+                .init(id: "telegram", displayName: "Telegram", history: recovered),
+                .init(id: "matrix", displayName: "Matrix", history: open)
+            ],
+            from: start,
+            to: start.addingTimeInterval(260)
+        )
+        let outages = events.filter { $0.kind == .outage }
+        #expect(outages.contains { $0.serviceID == "matrix" && $0.ongoing })
+        #expect(outages.contains { $0.serviceID == "telegram" && !$0.ongoing })
+    }
 }

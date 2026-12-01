@@ -69,7 +69,7 @@ final class CompanionBridge: NSObject, WCSessionDelegate {
             IncidentCenter.Source(id: $0.definition.id, displayName: $0.definition.displayName, history: $0.history)
         }
         let incidents = IncidentCenter.build(sources: sources, from: from, to: now, limit: 50)
-        let openOutages = incidents.filter { $0.kind == .outage && $0.to >= now.addingTimeInterval(-300) }.count
+        let openOutages = incidents.filter { $0.kind == .outage && $0.ongoing }.count
         let recentChanges = incidents.filter { $0.kind != .outage }.count
         var historySlice: [CompanionSnapshot.HistorySliceEntry] = []
         for monitor in catalog.monitors {

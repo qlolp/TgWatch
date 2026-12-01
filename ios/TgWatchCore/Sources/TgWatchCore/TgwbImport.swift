@@ -92,9 +92,14 @@ public enum TgwbImport {
         let parsed = try parseJSON(plaintext)
         var result: [String: [HistoryEntry]] = [:]
         for (id, rows) in parsed.observations {
-            let entries = rows.compactMap(historyEntry(from:))
-            guard entries.count == rows.count else { throw TgwbImportError.corruptedPayload }
-            result[id] = entries.sorted { $0.observedAt < $1.observedAt }
+            // Keep Android arrival/epoch order. Sorting by wall time alone merges clock segments.
+            var entries: [HistoryEntry] = []
+            entries.reserveCapacity(rows.count)
+            for row in rows {
+                guard let entry = historyEntry(from: row) else { throw TgwbImportError.corruptedPayload }
+                entries.append(entry)
+            }
+            result[id] = entries
         }
         return result
     }
@@ -156,10 +161,9 @@ public enum TgwbImport {
             throw TgwbImportError.corruptedPayload
         }
         if let settings = root["settings"] as? [String: Any] {
-            for key in settings.keys {
-                guard BackupGlobalSettings.allowedKeys.contains(key), key != "extra_probe_custom_url" else {
-                    throw TgwbImportError.corruptedPayload
-                }
+            // Histories-only import: ignore settings values, but reject known private/credential keys.
+            for key in settings.keys where BackupGlobalSettings.rejectedKeys.contains(key) {
+                throw TgwbImportError.corruptedPayload
             }
         }
         var targetIDs: [String] = []
@@ -193,7 +197,12 @@ public enum TgwbImport {
             _ = numericInt64(tuple[6])
             guard TargetStatusKinds.allowed.contains(kind) else { throw TgwbImportError.corruptedPayload }
             let row = ObservationTuple(atMs: atMs, untilMs: untilMs, kind: kind, latencyMs: latencyMs, clockEpoch: UInt64(epoch))
-            guard untilMs > atMs else { throw TgwbImportError.corruptedPayload }
+            // Android epoch metadata uses UNKNOWN with at == until; measured rows need positive width.
+            if kind == "UNKNOWN" {
+                guard untilMs >= atMs else { throw TgwbImportError.corruptedPayload }
+            } else {
+                guard untilMs > atMs else { throw TgwbImportError.corruptedPayload }
+            }
             parsedObservations[targetID, default: []].append(row)
         }
         return ParsedBackup(formatVersion: formatVersion, createdAtMs: createdAtMs, targetIDs: targetIDs, observations: parsedObservations)
@@ -206,6 +215,16 @@ public enum TgwbImport {
         case "PARTIAL": status = .partial
         case "DOWN", "TG_DOWN": status = .down
         case "NO_NETWORK": status = .noNetwork
+        case "UNKNOWN":
+            // Epoch markers retain clock boundaries without becoming measured coverage.
+            let observed = Date(timeIntervalSince1970: TimeInterval(tuple.atMs) / 1000)
+            return HistoryEntry(
+                epoch: tuple.clockEpoch,
+                observedAt: observed,
+                status: .unknown,
+                validForSeconds: tuple.untilMs == tuple.atMs ? 0.001 : TimeInterval(tuple.untilMs - tuple.atMs) / 1000,
+                latencyMilliseconds: nil
+            )
         default: return nil
         }
         let observed = Date(timeIntervalSince1970: TimeInterval(tuple.atMs) / 1000)
@@ -236,13 +255,25 @@ public enum TgwbImport {
 }
 
 private enum TargetStatusKinds {
-    static let allowed: Set<String> = ["OK", "PARTIAL", "DOWN", "TG_DOWN", "NO_NETWORK"]
+    static let allowed: Set<String> = ["OK", "PARTIAL", "DOWN", "TG_DOWN", "NO_NETWORK", "UNKNOWN"]
 }
 
-/// Whitelisted public global settings keys from Android `BackupCodec`.
+/// Public global settings keys from Android `BackupCodec` / `BackupManager`.
 public enum BackupGlobalSettings {
     public static let allowedKeys: Set<String> = [
         "power_profile", "interval_sec", "keep_awake", "vibrate",
-        "notify_outage", "notify_recovery", "notify_slow", "history_retention"
+        "vibrate_partial", "vibrate_offline", "vibrate_recovery",
+        "notify_recovery", "event_sound", "vibration_pattern",
+        "quiet_hours", "quiet_start_hour", "quiet_end_hour",
+        "quiet_start_minute", "quiet_end_minute",
+        "notify_outage", "notify_partial",
+        "sound_outage", "sound_partial", "sound_recovery",
+        "daily_summary", "daily_summary_minute",
+        "extra_probe_matrix", "extra_probe_whatsapp", "extra_probe_custom",
+        "notify_slow", "history_retention"
+    ]
+    /// Private endpoint URLs and credentials must never appear in portable backups.
+    public static let rejectedKeys: Set<String> = [
+        "extra_probe_custom_url", "webhook_url", "mqtt_password", "mqtt_username"
     ]
 }

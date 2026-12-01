@@ -86,7 +86,7 @@ extension ServiceDefinition {
 
     func runBackgroundChecks() async {
         for monitor in monitors where monitor.session.monitoring {
-            monitor.session.checkNow()
+            await monitor.session.runBackgroundCheck()
         }
     }
 

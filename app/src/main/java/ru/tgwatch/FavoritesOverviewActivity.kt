@@ -1,9 +1,14 @@
 package ru.tgwatch
 
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.widget.Button
@@ -16,6 +21,7 @@ import android.widget.Toast
 class FavoritesOverviewActivity : Activity() {
     companion object {
         private const val PADDING_DP = 16
+        private const val REFRESH_MS = 1_000L
 
         fun open(ctx: Context) {
             ctx.startActivity(Intent(ctx, FavoritesOverviewActivity::class.java).apply {
@@ -24,6 +30,13 @@ class FavoritesOverviewActivity : Activity() {
         }
     }
     private lateinit var list: LinearLayout
+    private val ui = Handler(Looper.getMainLooper())
+    private val ticker = Runnable { render(); scheduleTicker() }
+    private val stateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == MonitorService.ACTION_STATE_CHANGED) render()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,6 +50,32 @@ class FavoritesOverviewActivity : Activity() {
         setContentView(scroll)
         ScreenInsets.apply(this, scroll)
         render()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(MonitorService.ACTION_STATE_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(stateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(stateReceiver, filter)
+        }
+        render()
+        scheduleTicker()
+    }
+
+    override fun onStop() {
+        ui.removeCallbacks(ticker)
+        try {
+            unregisterReceiver(stateReceiver)
+        } catch (_: Exception) {
+        }
+        super.onStop()
+    }
+
+    private fun scheduleTicker() {
+        ui.removeCallbacks(ticker)
+        ui.postDelayed(ticker, REFRESH_MS)
     }
 
     private fun render() {

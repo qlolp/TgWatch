@@ -19,14 +19,17 @@ public enum IncidentCenter {
         public let from: Date
         public let to: Date
         public let statusSummary: String
+        public let ongoing: Bool
 
-        public init(serviceID: String, serviceName: String, kind: Kind, from: Date, to: Date, statusSummary: String) {
+        public init(serviceID: String, serviceName: String, kind: Kind, from: Date, to: Date,
+                    statusSummary: String, ongoing: Bool = false) {
             self.serviceID = serviceID
             self.serviceName = serviceName
             self.kind = kind
             self.from = from
             self.to = to
             self.statusSummary = statusSummary
+            self.ongoing = ongoing
             id = "\(serviceID)-\(kind.rawValue)-\(Int(from.timeIntervalSince1970))"
         }
     }
@@ -58,13 +61,15 @@ public enum IncidentCenter {
                 let start = max(lower, episode.from)
                 let end = min(upper, episode.to)
                 guard end > start else { continue }
+                let ongoing = episode.ending == .ongoing
                 events.append(Event(
                     serviceID: source.id,
                     serviceName: source.displayName,
                     kind: .outage,
                     from: start,
                     to: end,
-                    statusSummary: episode.ending == .ongoing ? "down ongoing" : "down"
+                    statusSummary: ongoing ? "down ongoing" : "down",
+                    ongoing: ongoing
                 ))
             }
             let segment = HistoryAnalytics.currentClockSegment(entries: source.history)

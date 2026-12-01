@@ -106,6 +106,10 @@ public enum BackupContents {
             guard [15, 30, 60].contains(profile), (10...300).contains(interval), alerts.valid, webhook.valid else {
                 throw BackupError.corruptedData
             }
+            if let mqttData = files[prefix + "mqtt.json"] {
+                let mqtt = try JSONDecoder().decode(MqttSettings.self, from: mqttData)
+                guard mqtt.valid else { throw BackupError.corruptedData }
+            }
             if let data = files[prefix + "long-term-v1.json"] {
                 guard try JSONDecoder().decode(LongTermHistory.self, from: data).valid else { throw BackupError.corruptedData }
             }

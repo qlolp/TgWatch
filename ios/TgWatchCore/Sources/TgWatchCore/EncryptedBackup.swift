@@ -90,6 +90,7 @@ public enum EncryptedBackup {
             "alerts.json",
             "interval.json",
             "webhook.json",
+            "mqtt.json",
             "maintenance.json",
             "daily-summary.json"
         ]
@@ -110,7 +111,8 @@ public enum EncryptedBackup {
                 "preferences.json",
                 "alerts.json",
                 "interval.json",
-                "webhook.json"
+                "webhook.json",
+                "mqtt.json"
             ]
 
             if BackupContents.serviceIDs.contains(serviceID), serviceID != "telegram",
