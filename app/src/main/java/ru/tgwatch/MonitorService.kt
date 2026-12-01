@@ -737,6 +737,13 @@ class MonitorService : Service() {
     private fun publishCheckedResult(result: Probe, revision: Long) =
         primaryChecks.publishCheckedResult(result, revision)
 
+    /** Reflection seam for ExtraPublicationIntegrationTest after the publication controller split. */
+    private fun publishExtras(
+        primary: Probe,
+        token: ExtraProbeCoordinator.Token,
+        outcomes: List<ProbeOutcome>,
+    ) = telegramPublication.publishExtras(primary, token, outcomes)
+
     private fun broadcastState() {
         StatusWidget.updateAll(this)
         try {
