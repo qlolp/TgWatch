@@ -71,9 +71,13 @@ extension ServiceDefinition {
         loadSideSettings()
         applyMaintenance()
         _ = MonitorNotifications.shared
+        let fixture = ProcessInfo.processInfo.arguments.contains("--fixture")
         CompanionBridge.shared.register(catalog: self)
-        CompanionBridge.shared.publish(catalog: self)
-        BackgroundRefreshCoordinator.shared.register(catalog: self)
+        // Defer Watch/widget fan-out so XCTest launch reaches idle; skip entirely under --fixture.
+        if !fixture {
+            Task { @MainActor in CompanionBridge.shared.publish(catalog: self) }
+            BackgroundRefreshCoordinator.shared.register(catalog: self)
+        }
     }
 
     func importHistories(_ grouped: [String: [HistoryEntry]]) async {

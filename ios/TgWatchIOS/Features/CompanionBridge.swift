@@ -10,14 +10,10 @@ final class CompanionBridge: NSObject, WCSessionDelegate {
     private let appGroupID = "group.ru.tgwatch.ios"
     private var lastSnapshotData: Data?
     private weak var catalogRef: ServiceCatalog?
+    private var sessionActivated = false
 
     override init() {
         super.init()
-        if WCSession.isSupported() {
-            let session = WCSession.default
-            session.delegate = self
-            session.activate()
-        }
     }
 
     func register(catalog: ServiceCatalog) {
@@ -95,12 +91,21 @@ final class CompanionBridge: NSObject, WCSessionDelegate {
         }
 
         // Send to Apple Watch
+        activateSessionIfNeeded()
         if WCSession.isSupported() {
             let session = WCSession.default
             if session.activationState == .activated {
                 try? session.updateApplicationContext(["snapshot": data])
             }
         }
+    }
+
+    private func activateSessionIfNeeded() {
+        guard !sessionActivated, WCSession.isSupported() else { return }
+        sessionActivated = true
+        let session = WCSession.default
+        session.delegate = self
+        session.activate()
     }
 
     // MARK: - WCSessionDelegate

@@ -4,7 +4,9 @@ import UIKit
     @StateObject private var catalog = ServiceCatalog()
     @Environment(\.scenePhase) private var phase
     init() {
-        BackgroundRefreshCoordinator.shared.schedule()
+        if !ProcessInfo.processInfo.arguments.contains("--fixture") {
+            BackgroundRefreshCoordinator.shared.schedule()
+        }
     }
     var body: some Scene {
         WindowGroup {
@@ -13,7 +15,10 @@ import UIKit
                 .onAppear { catalog.setActive(phase == .active) }
                 .onChange(of: phase) { _, value in
                     catalog.setActive(value == .active)
-                    if value == .background { BackgroundRefreshCoordinator.shared.schedule() }
+                    if value == .background,
+                       !ProcessInfo.processInfo.arguments.contains("--fixture") {
+                        BackgroundRefreshCoordinator.shared.schedule()
+                    }
                 }
         }
     }
