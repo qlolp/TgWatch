@@ -73,7 +73,7 @@ public struct WebhookEvent: Encodable, Sendable {
         }
     }
 
-    fileprivate enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
         case serviceID = "service_id"
         case event
@@ -87,7 +87,7 @@ public struct WebhookEvent: Encodable, Sendable {
         case isStale = "is_stale"
     }
 
-    fileprivate func encode(
+    func encode(
         to encoder: Encoder,
         schemaVersion: Int,
         sentAtMilliseconds: Int64?
