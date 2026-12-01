@@ -13,7 +13,9 @@ The report is limited to 16 KiB and contains an explicit field allowlist:
 - Cached monitor health: current check start, unstarted probes, occupied physical slots,
   typed storage failure and recovery state.
 - Last completed probe's known endpoint names, group, reachability, and latency.
-- Scheduling counters for the latest service session.
+- Scheduling counters for the latest service session, including
+  `inexact_alarm_schedules` when Android denied exact alarms and the service used
+  `setAndAllowWhileIdle` instead.
 - A bounded crash journal: the newest five uncaught exceptions as exception class,
   crashing thread name and up to 24 stack frames. Exception messages are never stored,
   so endpoints, tokens and document paths cannot reach the report. Records live in
@@ -70,6 +72,13 @@ replaced by the normal interval: all such requests merge into one immediate
 follow-up check. An alarm during a probe is satisfied by that probe. Repeated
 capability updates of the same validated network do not invalidate a result;
 a new network, its loss, or a validation/captive-portal change does.
+
+When Wi‑Fi or Ethernet is not validated, reports captive portal, or lacks
+internet capability, Telegram probes do not run. The status is **NO_NETWORK** with
+reason patterns such as `Wi-Fi sign-in required` and diagnostics
+`Network: …; captive portal` or `login or validation pending`. See
+[pinning.md](pinning.md) for bundled HTTPS certificate pins (custom HTTPS is
+never pinned).
 
 `idle_observed_arrivals` records whether Android reported device idle at the
 arrival. It does **not** establish that Doze caused a delay. The operating system,

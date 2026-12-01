@@ -1,0 +1,4 @@
+# Baseline profile stub for a future R8-enabled release build.
+# Populate with Macrobenchmark / ART profile output before enabling tgwatch.enableR8.
+Lru/tgwatch/MonitorService;
+Lru/tgwatch/probe/NetworkProbe;

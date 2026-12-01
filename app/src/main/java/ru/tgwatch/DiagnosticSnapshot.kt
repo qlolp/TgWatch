@@ -131,6 +131,7 @@ data class DiagnosticSnapshot(
         .put("idle_observed_arrivals", scheduling.idleObservedArrivals)
         .put("manual_requests", scheduling.manualRequests)
         .put("overlapping_requests", scheduling.overlappingRequests)
+        .put("inexact_alarm_schedules", scheduling.inexactAlarmSchedules)
 
     companion object {
         private const val SCHEMA_VERSION = 5

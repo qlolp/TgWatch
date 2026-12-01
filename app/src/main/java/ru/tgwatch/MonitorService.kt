@@ -651,10 +651,8 @@ class MonitorService : Service() {
     private fun armAlarmManager(at: Long) {
         val intent = servicePending(3, ACTION_ALARM)
         try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
-                am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, intent)
-            } else {
-                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, intent)
+            ElapsedAlarmScheduler.scheduleAllowWhileIdle(am, at, intent) { exact ->
+                scheduleDiagnostics.recordAlarmSchedule(exact)
             }
         } catch (e: Exception) {
             Log.w(TAG, "alarm", e)

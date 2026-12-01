@@ -96,11 +96,7 @@ class DailySummaryReceiver : BroadcastReceiver() {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val at = DailySummary.nextAt(System.currentTimeMillis(), Prefs.dailySummaryMinute(ctx))
             try {
-                if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx))
-                } else {
-                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx))
-                }
+                ElapsedAlarmScheduler.scheduleRtcAllowWhileIdle(am, at, pending(ctx))
             } catch (e: Exception) {
                 Log.w(TAG, "daily summary schedule", e)
             }

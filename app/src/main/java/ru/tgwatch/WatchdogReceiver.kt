@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 
@@ -49,11 +48,7 @@ class WatchdogReceiver : BroadcastReceiver() {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val at = SystemClock.elapsedRealtime() + delayMs
             try {
-                if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
-                    am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pending(ctx))
-                } else {
-                    am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pending(ctx))
-                }
+                ElapsedAlarmScheduler.scheduleAllowWhileIdle(am, at, pending(ctx))
             } catch (e: Exception) {
                 Log.w(TAG, "watchdog schedule", e)
             }

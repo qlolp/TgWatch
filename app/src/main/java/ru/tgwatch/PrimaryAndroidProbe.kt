@@ -3,7 +3,6 @@ package ru.tgwatch
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import java.net.HttpURLConnection
 import java.util.concurrent.ExecutorService
 
 internal interface PrimaryNetworkAccess {
@@ -34,13 +33,32 @@ internal class PrimaryAndroidProbe(private val access: PrimaryNetworkAccess,
         return when {
             caps == null -> PrimaryProbeResult(MonitorService.Status.UNKNOWN, -1,
                 textOf(TextKey.COPY_PRIMARY_ANDROID_PROBE_NETWORK_IS_SWITCHING))
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) ->
-                PrimaryProbeResult(MonitorService.Status.NO_NETWORK, -1,
-                    textOf(TextKey.COPY_PRIMARY_ANDROID_PROBE_WI_FI_SIGN_IN),
-                    textOf(TextKey.COPY_PRIMARY_ANDROID_PROBE_NETWORK_CAPTIVE_PORTAL, textArgument(transport(caps))),
-                    networkKind = WebhookNetworks.kind(caps))
-            else -> measured(network, caps, revision)
+            else -> when (val blocked = NetworkPathPolicy.unavailable(caps)) {
+                PathUnavailable.NO_INTERNET -> pathUnavailable(blocked, caps)
+                PathUnavailable.CAPTIVE_PORTAL -> pathUnavailable(blocked, caps)
+                PathUnavailable.NOT_VALIDATED -> pathUnavailable(blocked, caps)
+                null -> measured(network, caps, revision)
+            }
         }
+    }
+
+    private fun pathUnavailable(kind: PathUnavailable, caps: NetworkCapabilities): PrimaryProbeResult {
+        val connection = transport(caps)
+        val diagnostic = when (kind) {
+            PathUnavailable.CAPTIVE_PORTAL -> textOf(
+                TextKey.COPY_PRIMARY_ANDROID_PROBE_NETWORK_CAPTIVE_PORTAL, textArgument(connection))
+            PathUnavailable.NOT_VALIDATED -> textOf(
+                TextKey.COPY_PRIMARY_ANDROID_PROBE_NETWORK_NOT_VALIDATED, textArgument(connection))
+            PathUnavailable.NO_INTERNET -> textOf(
+                TextKey.COPY_PRIMARY_ANDROID_PROBE_NETWORK_NO_INTERNET, textArgument(connection))
+        }
+        val reason = when (kind) {
+            PathUnavailable.NO_INTERNET -> textOf(TextKey.COPY_NETWORK_PROBE_NO_ACTIVE_NETWORK_OR)
+            PathUnavailable.CAPTIVE_PORTAL, PathUnavailable.NOT_VALIDATED ->
+                textOf(TextKey.COPY_PRIMARY_ANDROID_PROBE_WI_FI_SIGN_IN)
+        }
+        return PrimaryProbeResult(MonitorService.Status.NO_NETWORK, -1, reason, diagnostic,
+            networkKind = WebhookNetworks.kind(caps))
     }
 
     private fun measured(network: Network, caps: NetworkCapabilities, revision: Long): PrimaryProbeResult {
@@ -80,7 +98,7 @@ internal class PrimaryAndroidProbe(private val access: PrimaryNetworkAccess,
                 override val activeNetwork: Network? get() = cm.activeNetwork
                 override fun capabilities(network: Network): NetworkCapabilities? = cm.getNetworkCapabilities(network)
                 override fun probe(network: Network) = NetworkProbe(primary, secondary,
-                    { url -> network.openConnection(url) as HttpURLConnection },
+                    { url -> BuiltInTlsPinning.openConnection(network, url) },
                     { network.socketFactory.createSocket() })
             }, extras, endpoints)
 
