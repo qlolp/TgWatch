@@ -71,6 +71,8 @@ struct MonitorView: View {
                         NavigationLink("maintenanceWindows") { MaintenanceView(catalog: catalog) }
                         NavigationLink("dailySummary") { DailySummaryView(catalog: catalog) }
                         NavigationLink("archiveImport") { ArchiveImportView(catalog: catalog) }
+                        NavigationLink("incidentCenter") { IncidentCenterView(catalog: catalog) }
+                        NavigationLink("tgwbImport") { TgwbImportView(catalog: catalog) }
                         NavigationLink("alertSettings") { AlertSettingsView(controller: controller) }
                         NavigationLink("eventJournal") { EventJournalView(controller: controller) }
                         NavigationLink("latencyReport") { LatencyReportView(controller: controller) }

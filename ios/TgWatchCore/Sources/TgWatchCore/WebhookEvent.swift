@@ -1,6 +1,6 @@
 import Foundation
 
-/// Android JSON v1 allowlist; private endpoints and response contents never enter the payload.
+/// Android JSON allowlist; private endpoints and response contents never enter the payload.
 public struct WebhookEvent: Encodable, Sendable {
     public let serviceID: String
     public let event: String
@@ -8,20 +8,50 @@ public struct WebhookEvent: Encodable, Sendable {
     public let previousStatus: String?
     public let checkedAtMilliseconds: Int64?
     public let latencyMilliseconds: Double?
-    public init(serviceID: String, snapshot: ProbeSnapshot?, previous: ProbeStatus?) {
+    public let network: String
+    public let hasMeasurement: Bool
+
+    public init(
+        serviceID: String,
+        snapshot: ProbeSnapshot?,
+        previous: ProbeStatus?,
+        networkWire: String = "UNKNOWN",
+        eventOverride: String? = nil
+    ) {
         self.serviceID = serviceID
         status = snapshot.map { Self.wire($0.status) }
         previousStatus = previous.map(Self.wire)
         checkedAtMilliseconds = snapshot.map { Int64(($0.finishedAt.timeIntervalSince1970 * 1000).rounded()) }
         latencyMilliseconds = snapshot?.latencyMilliseconds
-        switch snapshot?.status {
-        case .down: event = "unreachable"
-        case .partial: event = "partial"
-        case .noNetwork: event = "network_lost"
-        case .ok: event = previous == .noNetwork ? "network_restored" : "recovery"
-        default: event = "test"
+        network = Self.webhookNetwork(networkWire)
+        hasMeasurement = snapshot != nil
+        if let eventOverride {
+            event = eventOverride
+        } else {
+            switch snapshot?.status {
+            case .down: event = "unreachable"
+            case .partial: event = "partial"
+            case .noNetwork: event = "network_lost"
+            case .ok: event = previous == .noNetwork ? "network_restored" : "recovery"
+            default: event = "test"
+            }
         }
     }
+
+    public static func heartbeat(
+        serviceID: String,
+        snapshot: ProbeSnapshot?,
+        networkWire: String
+    ) -> WebhookEvent {
+        WebhookEvent(
+            serviceID: serviceID,
+            snapshot: snapshot,
+            previous: nil,
+            networkWire: networkWire,
+            eventOverride: "heartbeat"
+        )
+    }
+
     public static func wire(_ status: ProbeStatus) -> String {
         switch status {
         case .ok: "OK"
@@ -31,20 +61,58 @@ public struct WebhookEvent: Encodable, Sendable {
         case .unknown: "UNKNOWN"
         }
     }
-    private enum CodingKeys: String, CodingKey {
-        case schemaVersion = "schema_version", serviceID = "service_id", event, status
-        case previousStatus = "previous_status", checkedAtMilliseconds = "checked_at_ms"
-        case latencyMilliseconds = "latency_ms", network
+
+    public static func webhookNetwork(_ value: String) -> String {
+        switch value.lowercased() {
+        case "wifi": "WIFI"
+        case "cellular": "CELLULAR"
+        case "wired", "ethernet": "ETHERNET"
+        case "vpn": "VPN"
+        case "unavailable", "other": "OTHER"
+        default: "UNKNOWN"
+        }
     }
+
+    fileprivate enum CodingKeys: String, CodingKey {
+        case schemaVersion = "schema_version"
+        case serviceID = "service_id"
+        case event
+        case status
+        case previousStatus = "previous_status"
+        case checkedAtMilliseconds = "checked_at_ms"
+        case latencyMilliseconds = "latency_ms"
+        case network
+        case sentAtMilliseconds = "sent_at_ms"
+        case monitoring
+        case isStale = "is_stale"
+    }
+
+    fileprivate func encode(
+        to encoder: Encoder,
+        schemaVersion: Int,
+        sentAtMilliseconds: Int64?
+    ) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(serviceID, forKey: .serviceID)
+        try container.encode(event, forKey: .event)
+        if event == "heartbeat" {
+            try container.encodeNil(forKey: .previousStatus)
+        } else {
+            try container.encode(previousStatus, forKey: .previousStatus)
+        }
+        try container.encode(status, forKey: .status)
+        try container.encode(checkedAtMilliseconds, forKey: .checkedAtMilliseconds)
+        try container.encode(latencyMilliseconds, forKey: .latencyMilliseconds)
+        try container.encode(network, forKey: .network)
+        if schemaVersion >= 2 {
+            try container.encode(sentAtMilliseconds, forKey: .sentAtMilliseconds)
+            try container.encode(hasMeasurement, forKey: .monitoring)
+            try container.encode(!hasMeasurement, forKey: .isStale)
+        }
+    }
+
     public func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(1, forKey: .schemaVersion)
-        try c.encode(serviceID, forKey: .serviceID)
-        try c.encode(event, forKey: .event)
-        try c.encode(status, forKey: .status)
-        try c.encode(previousStatus, forKey: .previousStatus)
-        try c.encode(checkedAtMilliseconds, forKey: .checkedAtMilliseconds)
-        try c.encode(latencyMilliseconds, forKey: .latencyMilliseconds)
-        try c.encode("UNKNOWN", forKey: .network)
+        try encode(to: encoder, schemaVersion: 1, sentAtMilliseconds: nil)
     }
 }

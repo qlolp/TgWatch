@@ -124,6 +124,15 @@
 "webhookEnabled" = "Enable delivery";
 "webhookAddress" = "New HTTPS address (empty = keep saved)";
 "webhookJSON" = "JSON format";
+"webhookJSONV2" = "JSON v2 (heartbeat freshness)";
+"webhookHeartbeat" = "Periodic heartbeat (5 min, v2 only)";
+"incidentCenter" = "Incident center";
+"incidentCenterHint" = "Recent outages and status changes across your catalog. No probe addresses or health criteria.";
+"incidentCenterEmpty" = "No incidents in the last seven days.";
+"tgwbImport" = "Import Android TGWB";
+"tgwbImportHint" = "Read-only import of public Android backup histories. Does not restore webhook URLs, probe endpoints or health criteria.";
+"tgwbImportFailed" = "Could not decrypt or parse this backup.";
+"backupPassword" = "Backup password (12–256 characters)";
 "webhookSaved" = "Settings saved";
 "webhookTest" = "Send test event";
 "webhookDelivered" = "Delivered";

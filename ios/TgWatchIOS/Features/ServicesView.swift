@@ -48,9 +48,11 @@ struct ServicesView: View {
                         .accessibilityIdentifier("addHTTPS")
                 }
                 Section {
+                    NavigationLink("incidentCenter") { IncidentCenterView(catalog: catalog) }
                     NavigationLink("maintenanceWindows") { MaintenanceView(catalog: catalog) }
                     NavigationLink("dailySummary") { DailySummaryView(catalog: catalog) }
                     NavigationLink("archiveImport") { ArchiveImportView(catalog: catalog) }
+                    NavigationLink("tgwbImport") { TgwbImportView(catalog: catalog) }
                 }
             }
             .navigationTitle("services")

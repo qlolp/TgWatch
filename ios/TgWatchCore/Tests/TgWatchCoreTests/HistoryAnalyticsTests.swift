@@ -5,6 +5,25 @@ import Testing
 struct HistoryAnalyticsTests {
     let start = Date(timeIntervalSince1970: 1_700_000_000)
 
+    @Test func coverageStatsAndObservationCoverageMirrorAndroid() {
+        let entries = [
+            HistoryEntry(epoch: 1, observedAt: start.addingTimeInterval(60), status: .ok),
+            HistoryEntry(epoch: 1, observedAt: start.addingTimeInterval(120), status: .down),
+            HistoryEntry(epoch: 1, observedAt: start.addingTimeInterval(180), status: .noNetwork)
+        ]
+        let result = HistoryAnalytics(entries: entries, from: start, to: start.addingTimeInterval(360))
+        let service = result.serviceAssessment
+        #expect(abs(service.assessedSeconds - 120) < 0.001)
+        #expect(abs(service.offlineSeconds - 120) < 0.001)
+        #expect(abs(service.unknownSeconds - 120) < 0.001)
+        #expect(abs((service.percent ?? 0) - (120.0 / 360 * 100)) < 0.01)
+        let observation = result.observationCoverage
+        #expect(abs(observation.observedSeconds - 240) < 0.001)
+        #expect(!observation.complete)
+        #expect(abs((observation.percent ?? 0) - (240.0 / 360 * 100)) < 0.01)
+        #expect(abs(result.coverage - result.observationCompleteness) < 0.00001)
+    }
+
     @Test func missingTimeIsNotAvailability() {
         let entries = [
             HistoryEntry(epoch: 1, observedAt: start.addingTimeInterval(60), status: .ok),

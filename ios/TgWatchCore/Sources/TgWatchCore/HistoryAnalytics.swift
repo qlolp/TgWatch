@@ -1,5 +1,31 @@
 import Foundation
 
+/// Service-assessment window fraction (Android `CoverageStats`): OK+PARTIAL+DOWN vs full window; offline excluded from assessed.
+public struct CoverageStats: Sendable, Equatable {
+    public let assessedSeconds: TimeInterval
+    public let offlineSeconds: TimeInterval
+    public let unknownSeconds: TimeInterval
+    public let windowSeconds: TimeInterval
+    /// Assessed share of the window, 0…100; nil when nothing was assessed.
+    public var percent: Double? {
+        guard windowSeconds > 0, assessedSeconds > 0 else { return nil }
+        return assessedSeconds / windowSeconds * 100
+    }
+}
+
+/// Observation completeness (Android `ObservationCoverage`): offline counts as observed; unknown is a gap.
+public struct ObservationCoverage: Sendable, Equatable {
+    public let observedSeconds: TimeInterval
+    public let unknownSeconds: TimeInterval
+    public let windowSeconds: TimeInterval
+    /// Observed share of the window, 0…100; nil when the window is empty.
+    public var percent: Double? {
+        guard windowSeconds > 0 else { return nil }
+        return observedSeconds / windowSeconds * 100
+    }
+    public var complete: Bool { observedSeconds > 0 && unknownSeconds == 0 }
+}
+
 /// Bounded observations: missing time never contributes to availability.
 public struct HistoryAnalytics: Sendable {
     public let from: Date
@@ -55,9 +81,38 @@ public struct HistoryAnalytics: Sendable {
         return assessed > 0 ? duration(.ok) / assessed : nil
     }
 
-    public var coverage: Double {
+    /// Observation completeness fraction 0…1 (legacy name; see `observationCompleteness`).
+    public var coverage: Double { observationCompleteness }
+
+    /// Fraction of the window with any observation, including offline (`noNetwork`).
+    public var observationCompleteness: Double {
         let window = to.timeIntervalSince(from)
         return window > 0 ? max(0, min(1, 1 - duration(.unknown) / window)) : 0
+    }
+
+    public var serviceAssessment: CoverageStats {
+        let window = max(0, to.timeIntervalSince(from))
+        let assessed = duration(.ok) + duration(.partial) + duration(.down)
+        let offline = duration(.noNetwork)
+        let unknown = duration(.unknown)
+        return CoverageStats(
+            assessedSeconds: assessed,
+            offlineSeconds: offline,
+            unknownSeconds: unknown,
+            windowSeconds: window
+        )
+    }
+
+    public var observationCoverage: ObservationCoverage {
+        let window = max(0, to.timeIntervalSince(from))
+        let assessed = duration(.ok) + duration(.partial) + duration(.down)
+        let offline = duration(.noNetwork)
+        let unknown = duration(.unknown)
+        return ObservationCoverage(
+            observedSeconds: assessed + offline,
+            unknownSeconds: unknown,
+            windowSeconds: window
+        )
     }
 
     /// Android's legacy Telegram CSV columns; latency is unavailable, not zero.

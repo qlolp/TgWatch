@@ -124,6 +124,15 @@
 "webhookEnabled" = "Включить отправку";
 "webhookAddress" = "Новый HTTPS-адрес (пусто = оставить сохранённый)";
 "webhookJSON" = "Формат JSON";
+"webhookJSONV2" = "JSON v2 (пульс / свежесть)";
+"webhookHeartbeat" = "Периодический heartbeat (5 мин, только v2)";
+"incidentCenter" = "Центр инцидентов";
+"incidentCenterHint" = "Недавние простои и смены состояния по каталогу. Без адресов проверки и условий health.";
+"incidentCenterEmpty" = "За последние 7 дней инцидентов нет.";
+"tgwbImport" = "Импорт Android TGWB";
+"tgwbImportHint" = "Только чтение публичных историй из бэкапа Android. URL вебхука, адреса и критерии не импортируются.";
+"tgwbImportFailed" = "Не удалось расшифровать или разобрать бэкап.";
+"backupPassword" = "Пароль бэкапа (12–256 символов)";
 "webhookSaved" = "Настройки сохранены";
 "webhookTest" = "Отправить тестовое событие";
 "webhookDelivered" = "Доставлено";
