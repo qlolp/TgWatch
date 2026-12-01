@@ -17,15 +17,21 @@ internal interface NetworkTransitionHost {
 
 /** ConnectivityManager callback and publicationLock-scoped [networkChanged]. */
 internal class NetworkTransitionHandler(private val host: NetworkTransitionHost) {
+    private companion object {
+        private const val AVAILABLE_DELAY_MS = 1_500L
+        private const val LOST_DELAY_MS = 500L
+        private const val CAPABILITIES_DELAY_MS = 800L
+    }
+
     private val networkTransitions = NetworkTransitions()
 
     val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            if (networkTransitions.available(network.networkHandle)) networkChanged(1_500L)
+            if (networkTransitions.available(network.networkHandle)) networkChanged(AVAILABLE_DELAY_MS)
         }
         override fun onLost(network: Network) {
             networkTransitions.lost()
-            networkChanged(500L)
+            networkChanged(LOST_DELAY_MS)
         }
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
             if (networkTransitions.capabilities(
@@ -33,7 +39,7 @@ internal class NetworkTransitionHandler(private val host: NetworkTransitionHost)
                     networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
                     networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
                 )) {
-                networkChanged(800L)
+                networkChanged(CAPABILITIES_DELAY_MS)
             }
         }
     }

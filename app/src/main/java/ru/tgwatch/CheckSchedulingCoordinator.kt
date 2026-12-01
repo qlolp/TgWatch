@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.SystemClock
 
 /** Narrow service contract for check timers, worker runnable, and exact alarms. */
+@Suppress("TooManyFunctions")
 internal interface CheckSchedulingHost {
     val destroyed: Boolean
     val stopping: Boolean
@@ -21,7 +22,6 @@ internal interface CheckSchedulingHost {
     fun acceptsRunningCheck(): Boolean
     val checkStartedMono: Long
     fun acquireWakeLockForCheck(force: Boolean)
-    fun servicePending(requestCode: Int, action: String): android.app.PendingIntent
     fun keepAwake(): Boolean
     fun armAlarmManager(at: Long)
     fun disarmAlarmManager()
@@ -100,8 +100,6 @@ internal class CheckSchedulingCoordinator(
             if (delay >= alarmMinDelayMs) scheduleAlarm(delay)
         }
     }
-
-    private fun alarmIntent() = host.servicePending(3, MonitorService.ACTION_ALARM)
 
     fun scheduleAlarm(delayMs: Long) {
         if (host.keepAwake()) checkAlarm.schedule(SystemClock.elapsedRealtime(), delayMs)

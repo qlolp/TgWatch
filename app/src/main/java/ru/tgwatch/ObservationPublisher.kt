@@ -24,6 +24,7 @@ internal object ObservationPublisher {
         val event = ObservationPublished(observation)
         val app = ctx.applicationContext
         for (delivery in subscribed()) {
+            @Suppress("TooGenericExceptionCaught")
             try {
                 delivery.onObservationPublished(app, event)
             } catch (e: RuntimeException) {

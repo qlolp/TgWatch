@@ -22,6 +22,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /** Cross-target local evidence and safe drill-down; temporal proximity is not presented as causation. */
+@Suppress("TooManyFunctions")
 class IncidentCenterActivity : Activity() {
     companion object {
         private const val DAYS = "history_days"

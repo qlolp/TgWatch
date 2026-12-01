@@ -7,6 +7,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 
 /** Mutable service teardown surface; implementation remains [MonitorService.onDestroy]. */
+@Suppress("TooManyFunctions")
 internal interface MonitorTeardownHost {
     val context: Context
     fun markDestroyed()
@@ -45,11 +46,17 @@ internal interface MonitorTeardownHost {
     fun clearActiveService()
 }
 
+internal data class MonitorTeardownHandles(
+    val notificationManager: NotificationManager,
+    val notificationId: Int,
+    val networkCallback: ConnectivityManager.NetworkCallback,
+    val screenReceiver: android.content.BroadcastReceiver,
+    val superOnDestroy: () -> Unit,
+)
+
 /** Ordered resource teardown previously inlined in [MonitorService.onDestroy]. */
 internal object MonitorTeardownSequencer {
-    fun teardown(host: MonitorTeardownHost, notificationManager: NotificationManager, notificationId: Int,
-        networkCallback: ConnectivityManager.NetworkCallback, screenReceiver: android.content.BroadcastReceiver,
-        superOnDestroy: () -> Unit) {
+    fun teardown(host: MonitorTeardownHost, handles: MonitorTeardownHandles) {
         try {
             host.markDestroyed()
             host.markStopping()
@@ -71,11 +78,11 @@ internal object MonitorTeardownSequencer {
             host.interruptWorkerThread()
             host.cancelAlarms()
             host.shutdownProbeExecutors().forEach { it.shutdownNow() }
-            host.unregisterNetworkCallback(networkCallback)
-            host.unregisterScreenReceiver(screenReceiver)
+            host.unregisterNetworkCallback(handles.networkCallback)
+            host.unregisterScreenReceiver(handles.screenReceiver)
             host.releaseWakeLock()
             host.stopForeground()
-            host.cancelOngoingNotification(notificationManager, notificationId)
+            host.cancelOngoingNotification(handles.notificationManager, handles.notificationId)
             host.closeHistorySession(System.currentTimeMillis())
             if (host.shouldClearPersistedState()) {
                 host.clearPersistedStateIfNeeded()
@@ -85,7 +92,7 @@ internal object MonitorTeardownSequencer {
             }
             host.resetPublishedState()
             host.broadcastState()
-            superOnDestroy()
+            handles.superOnDestroy()
         } finally {
             if (host.wasActiveService()) host.clearActiveService()
             host.stopped.countDown()

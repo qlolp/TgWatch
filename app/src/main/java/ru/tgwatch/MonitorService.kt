@@ -61,6 +61,7 @@ class MonitorService : Service() {
     internal data class ExtraCheck(val token: ExtraProbeCoordinator.Token, val probe: NetworkProbe,
         val endpoints: List<ProbeEndpoint>)
 
+    @Suppress("TooManyFunctions")
     companion object {
         private const val TAG = "TgWatch"
 
@@ -79,7 +80,6 @@ class MonitorService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val VIBRATION_GAP_MS = AlertRules.GAP_MS
         private const val WAKE_LOCK_TIMEOUT_MS = 60_000L
-        private const val UNMEASURED_RETRY_MS = 1_000L
         private const val INTERRUPTED_RETRY_MS = 10_000L
 
         /** Будильник ставим только на настоящие паузы, а не на мгновенные перепроверки. */
@@ -248,6 +248,7 @@ class MonitorService : Service() {
     }
     private val scheduleDiagnostics = ScheduleDiagnostics()
 
+    @Suppress("TooManyFunctions")
     private val schedulingHost = object : CheckSchedulingHost {
         override val destroyed get() = this@MonitorService.destroyed
         override val stopping get() = this@MonitorService.stopping
@@ -264,8 +265,6 @@ class MonitorService : Service() {
         override fun acceptsRunningCheck() = this@MonitorService.acceptsRunningCheck(this@MonitorService)
         override val checkStartedMono get() = this@MonitorService.checkStartedMono
         override fun acquireWakeLockForCheck(force: Boolean) = this@MonitorService.acquireWakeLockForCheck(force)
-        override fun servicePending(requestCode: Int, action: String) =
-            this@MonitorService.servicePending(requestCode, action)
         override fun keepAwake() = Prefs.keepAwake(this@MonitorService)
         override fun armAlarmManager(at: Long) = this@MonitorService.armAlarmManager(at)
         override fun disarmAlarmManager() = this@MonitorService.disarmAlarmManager()
@@ -314,6 +313,7 @@ class MonitorService : Service() {
         override fun refreshEgressCountry(force: Boolean) { EgressCountryUi.refreshActive(this@MonitorService, force) }
     })
 
+    @Suppress("TooManyFunctions")
     private val telegramPublication = TelegramPublicationController(this, object : TelegramPublicationHost {
         override val publicationLock: Any get() = this@MonitorService
         override fun acceptsRunningCheck() = this@MonitorService.acceptsRunningCheck(this@MonitorService)
@@ -567,10 +567,18 @@ class MonitorService : Service() {
     }
 
     @Synchronized override fun onDestroy() {
-        MonitorTeardownSequencer.teardown(teardownHost, nm, NOTIFICATION_ID,
-            networkTransitionsHandler.networkCallback, scheduling.screenReceiver) { super.onDestroy() }
+        MonitorTeardownSequencer.teardown(
+            teardownHost,
+            MonitorTeardownHandles(
+                nm,
+                NOTIFICATION_ID,
+                networkTransitionsHandler.networkCallback,
+                scheduling.screenReceiver,
+            ) { super.onDestroy() },
+        )
     }
 
+    @Suppress("TooManyFunctions")
     private val teardownHost = object : MonitorTeardownHost {
         override val context get() = this@MonitorService
         override fun markDestroyed() { destroyed = true }
@@ -595,6 +603,7 @@ class MonitorService : Service() {
         override fun shutdownProbeExecutors() = listOf(probeExecutor, extraProbeExecutor)
         override fun connectivityManager() = cm
         override fun unregisterNetworkCallback(callback: ConnectivityManager.NetworkCallback) {
+            @Suppress("TooGenericExceptionCaught")
             try {
                 cm.unregisterNetworkCallback(callback)
             } catch (e: Exception) {
@@ -602,6 +611,7 @@ class MonitorService : Service() {
             }
         }
         override fun unregisterScreenReceiver(receiver: BroadcastReceiver) {
+            @Suppress("TooGenericExceptionCaught")
             try {
                 unregisterReceiver(receiver)
             } catch (e: Exception) {

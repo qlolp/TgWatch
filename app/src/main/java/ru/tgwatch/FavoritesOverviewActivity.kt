@@ -22,6 +22,7 @@ class FavoritesOverviewActivity : Activity() {
     companion object {
         private const val PADDING_DP = 16
         private const val REFRESH_MS = 1_000L
+        private const val RECEIVER_NOT_EXPORTED_API = 33
 
         fun open(ctx: Context) {
             ctx.startActivity(Intent(ctx, FavoritesOverviewActivity::class.java).apply {
@@ -55,7 +56,7 @@ class FavoritesOverviewActivity : Activity() {
     override fun onStart() {
         super.onStart()
         val filter = IntentFilter(MonitorService.ACTION_STATE_CHANGED)
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= RECEIVER_NOT_EXPORTED_API) {
             registerReceiver(stateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             registerReceiver(stateReceiver, filter)

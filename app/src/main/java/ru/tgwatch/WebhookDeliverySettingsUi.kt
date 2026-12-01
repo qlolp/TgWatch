@@ -66,7 +66,7 @@ internal class WebhookDeliverySettingsUi(private val activity: Activity, private
         }
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            val pad = (12 * activity.resources.displayMetrics.density).toInt()
+            val pad = (DIALOG_PAD_DP * activity.resources.displayMetrics.density).toInt()
             setPadding(pad, pad, pad, pad)
             addView(TextView(activity).apply { setText(R.string.webhook_targets_help) })
             addView(presetChips(checks, goals))
@@ -98,7 +98,7 @@ internal class WebhookDeliverySettingsUi(private val activity: Activity, private
                 }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = (8 * activity.resources.displayMetrics.density).toInt()
+                marginEnd = (CHIP_GAP_DP * activity.resources.displayMetrics.density).toInt()
             })
         }
         chip(R.string.webhook_targets_preset_all, goals.map { it.wire }.toSet())
@@ -150,5 +150,9 @@ internal class WebhookDeliverySettingsUi(private val activity: Activity, private
         WebhookFormat.JSON_V2 -> R.string.webhook_format_json_v2
     }
 
-    private companion object { const val BUTTON_DP = 48 }
+    private companion object {
+        const val BUTTON_DP = 48
+        const val DIALOG_PAD_DP = 12
+        const val CHIP_GAP_DP = 8
+    }
 }

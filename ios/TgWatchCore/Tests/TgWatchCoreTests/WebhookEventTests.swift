@@ -50,7 +50,7 @@ struct WebhookEventTests {
             .appendingPathComponent("scripts/schemas/fixtures/webhook-v2-heartbeat.json")
         if FileManager.default.fileExists(atPath: fixtureURL.path) {
             let golden = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any]
-            #expect(Set(golden?.keys ?? []) == Set(object.keys))
+            #expect(Set((golden ?? [:]).keys) == Set(object.keys))
         }
     }
 }

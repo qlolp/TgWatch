@@ -14,6 +14,12 @@ internal object MaintenancePortableCodec {
     private const val SEP_ROWS = ";"
     private const val SEP_FIELDS = "|"
     private const val FIELD_COUNT = 5
+    private const val ENABLED_FLAG = "1"
+    private const val ID_INDEX = 0
+    private const val START_INDEX = 1
+    private const val END_INDEX = 2
+    private const val DAYS_INDEX = 3
+    private const val ENABLED_INDEX = 4
 
     fun encode(targets: Map<TargetId, List<MaintenanceWindow>>): String {
         require(targets.size <= TargetId.entries.size)
@@ -30,24 +36,44 @@ internal object MaintenancePortableCodec {
     fun decode(raw: String): Map<TargetId, List<MaintenanceWindow>>? {
         if (raw.isBlank()) return emptyMap()
         val out = linkedMapOf<TargetId, List<MaintenanceWindow>>()
-        raw.split(SEP_TARGETS).forEach { line ->
-            if (line.isBlank()) return@forEach
-            val split = line.split(SEP_TARGET, limit = 2)
-            if (split.size != 2) return null
-            val id = TargetId.fromWire(split[0]) ?: return null
-            val windows = split[1].split(SEP_ROWS).mapNotNull(::decodeWindow)
-            if (split[1].isNotEmpty() && windows.isEmpty()) return null
-            out[id] = windows
+        val failed = raw.split(SEP_TARGETS).any { line ->
+            if (line.isBlank()) false
+            else {
+                val decoded = decodeLine(line)
+                if (decoded == null) true
+                else {
+                    out[decoded.first] = decoded.second
+                    false
+                }
+            }
         }
-        return out
+        return if (failed) null else out
+    }
+
+    private fun decodeLine(line: String): Pair<TargetId, List<MaintenanceWindow>>? {
+        val split = line.split(SEP_TARGET, limit = 2)
+        if (split.size != 2) return null
+        val id = TargetId.fromWire(split[0])
+        val body = split[1]
+        val windows = body.split(SEP_ROWS).mapNotNull(::decodeWindow)
+        return when {
+            id == null -> null
+            body.isNotEmpty() && windows.isEmpty() -> null
+            else -> id to windows
+        }
     }
 
     private fun decodeWindow(raw: String): MaintenanceWindow? {
         if (raw.isBlank()) return null
         val parts = raw.split(SEP_FIELDS)
-        if (parts.size != FIELD_COUNT) return null
-        return runCatching {
-            MaintenanceWindow(parts[0], parts[1].toInt(), parts[2].toInt(), parts[3].toInt(), parts[4] == "1")
+        return if (parts.size != FIELD_COUNT) null else runCatching {
+            MaintenanceWindow(
+                parts[ID_INDEX],
+                parts[START_INDEX].toInt(),
+                parts[END_INDEX].toInt(),
+                parts[DAYS_INDEX].toInt(),
+                parts[ENABLED_INDEX] == ENABLED_FLAG,
+            )
         }.getOrNull()
     }
 }

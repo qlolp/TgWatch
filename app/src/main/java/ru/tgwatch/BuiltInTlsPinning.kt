@@ -27,6 +27,7 @@ internal object BuiltInTlsPinning {
         if (spkiPin(leaf.publicKey) !in expected) throw SSLException("Certificate pin mismatch")
     }
 
+    @Suppress("TooManyFunctions")
     private class PinningConnection(private val delegate: HttpsURLConnection) : HttpURLConnection(delegate.url) {
         private var verified = false
 

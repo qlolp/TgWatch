@@ -6,6 +6,8 @@ import android.os.Build
 
 /** Exact-alarm scheduling with inexact fallback; records which mode was used. */
 object ElapsedAlarmScheduler {
+    private const val EXACT_ALARM_API = 31
+
     data class ScheduleResult(val exact: Boolean)
 
     fun scheduleAllowWhileIdle(
@@ -14,7 +16,8 @@ object ElapsedAlarmScheduler {
         intent: PendingIntent,
         onSchedule: (exact: Boolean) -> Unit = {},
     ): ScheduleResult {
-        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        val exact = Build.VERSION.SDK_INT < EXACT_ALARM_API || am.canScheduleExactAlarms()
+        @Suppress("TooGenericExceptionCaught")
         try {
             if (exact) {
                 am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsed, intent)
@@ -33,7 +36,8 @@ object ElapsedAlarmScheduler {
         atWallClock: Long,
         intent: PendingIntent,
     ): ScheduleResult {
-        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        val exact = Build.VERSION.SDK_INT < EXACT_ALARM_API || am.canScheduleExactAlarms()
+        @Suppress("TooGenericExceptionCaught")
         try {
             if (exact) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atWallClock, intent)

@@ -9,17 +9,28 @@ internal enum class PathUnavailable {
     NOT_VALIDATED,
 }
 
+internal data class PathCapabilities(
+    val hasInternet: Boolean,
+    val captivePortal: Boolean,
+    val validated: Boolean,
+    val wifiOrEthernet: Boolean,
+)
+
 internal object NetworkPathPolicy {
-    fun unavailable(caps: NetworkCapabilities): PathUnavailable? {
-        if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return PathUnavailable.NO_INTERNET
-        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) {
-            return PathUnavailable.CAPTIVE_PORTAL
-        }
-        val needsValidation = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-        if (needsValidation && !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-            return PathUnavailable.NOT_VALIDATED
-        }
-        return null
+    fun unavailable(caps: NetworkCapabilities): PathUnavailable? = unavailable(
+        PathCapabilities(
+            hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            captivePortal = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+            validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            wifiOrEthernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+        )
+    )
+
+    fun unavailable(caps: PathCapabilities): PathUnavailable? = when {
+        !caps.hasInternet -> PathUnavailable.NO_INTERNET
+        caps.captivePortal -> PathUnavailable.CAPTIVE_PORTAL
+        caps.wifiOrEthernet && !caps.validated -> PathUnavailable.NOT_VALIDATED
+        else -> null
     }
 }
