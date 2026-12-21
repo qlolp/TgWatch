@@ -75,7 +75,7 @@ kotlin {
 }
 dependencies {
     implementation(project(":probe-core"))
-    implementation("androidx.core:core:1.19.1")
+    implementation("androidx.core:core:1.20.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
     androidTestImplementation("androidx.test:runner:1.7.0")
